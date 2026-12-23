@@ -1,13 +1,58 @@
-"""Module 1: yahan tum apne 5 tables likhoge.
+"""Module 1: database tables."""
+from datetime import datetime
 
-TODO (khud likho, pehle PROGRESS.md ka design dobara parho):
-- Customer: id, name, phone (normalized +92...)
-- Product: id, name
-- Variant: id, product_id (FK), size, colour, stock
-- Order: id, customer_id (FK), status, source, shipping_address, created_at
-- OrderItem: id, order_id (FK), variant_id (FK), quantity, unit_price
-  -> UNIQUE (order_id, variant_id)
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+from datetime import datetime, timezone
 
-Rule: unit_price order ke waqt ki price hai, variants se live mat uthana.
-"""
-from app.db import Base  # noqa: F401
+from app.db import Base
+
+
+class Customer(Base):
+    __tablename__ = "customers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(15), unique=True, index=True)
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+
+
+class Variant(Base):
+    __tablename__ = "variants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    size: Mapped[int] = mapped_column()
+    colour: Mapped[str] = mapped_column(String(30))
+    stock: Mapped[int] = mapped_column(default=0)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
+    status: Mapped[str] = mapped_column(String(20), default="New")
+    source: Mapped[str] = mapped_column(String(20))  # shopify / whatsapp
+    shipping_address: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (UniqueConstraint("order_id", "variant_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
+    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id"))
+    quantity: Mapped[int] = mapped_column(default=1)
+    unit_price: Mapped[int] = mapped_column()  # PKR at the time of order
