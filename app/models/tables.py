@@ -1,25 +1,43 @@
-"""Module 1: database tables."""
-from datetime import datetime
+"""Database tables. Every business table belongs to a Store (multi-tenant SaaS)."""
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
-from datetime import datetime, timezone
 
 from app.db import Base
 
 
-class Customer(Base):
-    __tablename__ = "customers"
+class Store(Base):
+    """One seller / client of the SaaS. All per-store settings live here, not in .env."""
+
+    __tablename__ = "stores"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
-    phone: Mapped[str] = mapped_column(String(15), unique=True, index=True)
+    business_description: Mapped[str] = mapped_column(String(200), default="an online store")
+    default_country: Mapped[str] = mapped_column(String(2), default="PK")  # for phone parsing
+    reply_language: Mapped[str] = mapped_column(String(20), default="english")
+    currency: Mapped[str] = mapped_column(String(5), default="PKR")
+    shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    # TODO: encrypt this before real clients are onboarded.
+    shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class Customer(Base):
+    __tablename__ = "customers"
+    __table_args__ = (UniqueConstraint("store_id", "phone"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(20), index=True)  # E.164, e.g. +923001234567
 
 
 class Product(Base):
     __tablename__ = "products"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
     name: Mapped[str] = mapped_column(String(100))
 
 
@@ -28,27 +46,29 @@ class Variant(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
-    size: Mapped[int] = mapped_column()
-    colour: Mapped[str] = mapped_column(String(30))
+    label: Mapped[str] = mapped_column(String(60))  # e.g. "Size 38 / Black" or "Large"
     stock: Mapped[int] = mapped_column(default=0)
     shopify_variant_id: Mapped[int | None] = mapped_column(unique=True, nullable=True)
 
 
 class Order(Base):
     __tablename__ = "orders"
+    __table_args__ = (UniqueConstraint("store_id", "source", "external_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
     status: Mapped[str] = mapped_column(String(20), default="New")
     source: Mapped[str] = mapped_column(String(20))  # shopify / whatsapp
     shipping_address: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     external_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
-
-    __table_args__ = (UniqueConstraint("source", "external_id"),)
+    needs_attention: Mapped[bool] = mapped_column(default=False)
+    bot_turns: Mapped[int] = mapped_column(default=0)
+    customer_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    call_attempts: Mapped[int] = mapped_column(default=0)
 
 
 class OrderItem(Base):
@@ -59,4 +79,20 @@ class OrderItem(Base):
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
     variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id"))
     quantity: Mapped[int] = mapped_column(default=1)
-    unit_price: Mapped[int] = mapped_column()  # PKR at the time of order
+    unit_price: Mapped[int] = mapped_column()  # whole currency units at the time of order
+
+
+class StatusHistory(Base):
+    """One row per status change: who changed it, when, and why."""
+
+    __tablename__ = "status_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    from_status: Mapped[str] = mapped_column(String(20))
+    to_status: Mapped[str] = mapped_column(String(20))
+    actor: Mapped[str] = mapped_column(String(50))  # "bot", "customer", "human:Ali"
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )

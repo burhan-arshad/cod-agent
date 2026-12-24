@@ -1,0 +1,49 @@
+"""Development-only routes to test the confirmation flow with a fake sender."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.models.tables import Order, Store
+from app.services.confirmation import handle_reply, start_confirmation
+from app.services.llm import llm_from_env
+from app.services.messaging import FakeMessenger
+from app.services.status_machine import InvalidTransition
+
+router = APIRouter(prefix="/dev")
+messenger = FakeMessenger()
+llm = llm_from_env()
+
+
+class Incoming(BaseModel):
+    store_id: int
+    phone: str
+    text: str
+
+
+@router.post("/orders/{order_id}/start")
+def start(order_id: int, session: Session = Depends(get_session)):
+    order = session.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    try:
+        start_confirmation(session, order, messenger)
+    except InvalidTransition as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    session.commit()
+    return {"status": order.status}
+
+
+@router.post("/incoming")
+def incoming(msg: Incoming, session: Session = Depends(get_session)):
+    store = session.get(Store, msg.store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    order = handle_reply(session, store, msg.phone, msg.text, messenger, llm)
+    session.commit()
+    return {"order_status": order.status if order else None}
+
+
+@router.get("/outbox")
+def outbox():
+    return messenger.sent

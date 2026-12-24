@@ -1,0 +1,38 @@
+"""Customer-facing texts per language. Add a new language by adding one dict."""
+from app.models.tables import Store
+
+TEXTS = {
+    "english": {
+        "greeting": "Hello {name}! Your order #{order_id}:",
+        "line": "- {product} ({label}) x {qty} = {currency} {amount}",
+        "total": "Total: {currency} {total} (Cash on Delivery)",
+        "address": "Address: {address}",
+        "options": "Reply:\n1 = Confirm\n2 = Change address/item\n3 = Cancel",
+        "help": "Sorry, I did not understand. Reply: 1 = Confirm, 2 = Change, 3 = Cancel",
+        "handoff": "Our team will contact you shortly. Thank you.",
+        "change_ack": "Okay, our team will contact you.",
+        "call_ack": "Thank you! Our team will call you to verify your order.",
+        "cancelled": "Order #{order_id} has been cancelled. Thank you.",
+        "confirmed": "Thank you! Order #{order_id} is confirmed.",
+        "question_footer": "Reply 1 to confirm or 3 to cancel.",
+    },
+    "roman_urdu": {
+        "greeting": "Assalam o Alaikum {name}! Aap ka order #{order_id}:",
+        "line": "- {product} ({label}) x {qty} = {currency} {amount}",
+        "total": "Total: {currency} {total} (Cash on Delivery)",
+        "address": "Address: {address}",
+        "options": "Reply karein:\n1 = Confirm\n2 = Address/item change\n3 = Cancel",
+        "help": "Maazrat, samajh nahi aaya. Reply karein: 1 = Confirm, 2 = Change, 3 = Cancel",
+        "handoff": "Hamari team aap se jald rabta karegi. Shukriya.",
+        "change_ack": "Theek hai, hamari team aap se rabta karegi.",
+        "call_ack": "Shukriya! Verification ke liye hamari team aap ko call karegi.",
+        "cancelled": "Order #{order_id} cancel kar diya gaya hai. Shukriya.",
+        "confirmed": "Shukriya! Order #{order_id} confirm ho gaya hai.",
+        "question_footer": "Confirm ke liye 1, cancel ke liye 3 likhein.",
+    },
+}
+
+
+def text(store: Store, key: str, **values) -> str:
+    language = TEXTS.get(store.reply_language, TEXTS["english"])
+    return language[key].format(**values)

@@ -5,54 +5,20 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
-from app.db import Base, get_session
+from app.db import get_session
 from app.main import app
-from app.models.tables import Customer, Order, OrderItem, Product, Variant
+from app.models.tables import Customer, Order, OrderItem
 from app.services.intake import intake_shopify_order
 from app.services.shopify_security import verify_hmac
+from tests.conftest import make_store, shopify_payload
 
 
-@pytest.fixture
-def session():
-    engine = create_engine(
-        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    with Session(engine) as s:
-        product = Product(name="Sandal X")
-        s.add(product)
-        s.flush()
-        s.add_all(
-            [
-                Variant(product_id=product.id, size=38, colour="black", stock=5, shopify_variant_id=111),
-                Variant(product_id=product.id, size=39, colour="black", stock=3, shopify_variant_id=222),
-            ]
-        )
-        s.commit()
-        yield s
-
-
-def payload(order_id=5551, phone="0300-1234567", lines=None):
-    return {
-        "id": order_id,
-        "phone": phone,
-        "shipping_address": {"name": "Ali", "address1": "House 5", "city": "Gujranwala"},
-        "line_items": lines
-        or [
-            {"variant_id": 111, "quantity": 2, "price": "2500.00"},
-            {"variant_id": 222, "quantity": 1, "price": "2500.00"},
-        ],
-    }
-
-
-def test_creates_customer_order_and_items(session):
-    order, created = intake_shopify_order(session, payload())
-    assert created
-    assert order.shipping_address == "House 5, Gujranwala"
+def test_creates_customer_order_and_items(session, store):
+    order, created = intake_shopify_order(session, store, shopify_payload())
+    assert created and order.store_id == store.id
+    assert order.shipping_address == "House 5, Lahore"
     total = session.scalar(
         select(func.sum(OrderItem.quantity * OrderItem.unit_price)).where(OrderItem.order_id == order.id)
     )
@@ -60,54 +26,82 @@ def test_creates_customer_order_and_items(session):
     assert session.scalar(select(Customer.phone)) == "+923001234567"
 
 
-def test_same_order_twice_is_saved_once(session):
-    first, created1 = intake_shopify_order(session, payload())
-    second, created2 = intake_shopify_order(session, payload())
-    assert created1 and not created2
-    assert first.id == second.id
+def test_same_order_twice_is_saved_once(session, store):
+    first, c1 = intake_shopify_order(session, store, shopify_payload())
+    second, c2 = intake_shopify_order(session, store, shopify_payload())
+    assert c1 and not c2 and first.id == second.id
     assert session.scalar(select(func.count(Order.id))) == 1
 
 
-def test_same_phone_different_format_reuses_customer(session):
-    intake_shopify_order(session, payload(order_id=1, phone="03001234567"))
-    intake_shopify_order(session, payload(order_id=2, phone="+92 300 1234567"))
+def test_same_phone_different_format_reuses_customer(session, store):
+    intake_shopify_order(session, store, shopify_payload(order_id=1, phone="03001234567"))
+    intake_shopify_order(session, store, shopify_payload(order_id=2, phone="+92 300 1234567"))
     assert session.scalar(select(func.count(Customer.id))) == 1
 
 
-def test_same_variant_lines_are_merged(session):
+def test_same_variant_lines_are_merged(session, store):
     lines = [
         {"variant_id": 111, "quantity": 1, "price": "2500.00"},
         {"variant_id": 111, "quantity": 1, "price": "2500.00"},
     ]
-    order, _ = intake_shopify_order(session, payload(lines=lines))
+    order, _ = intake_shopify_order(session, store, shopify_payload(lines=lines))
     items = session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)).all()
     assert len(items) == 1 and items[0].quantity == 2
 
 
-def test_unknown_variant_is_rejected(session):
+def test_unknown_variant_is_rejected(session, store):
     lines = [{"variant_id": 999, "quantity": 1, "price": "2500.00"}]
     with pytest.raises(ValueError):
-        intake_shopify_order(session, payload(lines=lines))
+        intake_shopify_order(session, store, shopify_payload(lines=lines))
+
+
+def test_store_cannot_use_another_stores_variants(session, store):
+    other = make_store(session, name="Other", domain="other.myshopify.com", variant_ids=(333, 444))
+    with pytest.raises(ValueError):
+        intake_shopify_order(session, other, shopify_payload())  # variants 111/222 belong to `store`
+
+
+def test_same_external_order_id_in_two_stores_is_allowed(session, store):
+    other = make_store(session, name="Other", domain="other.myshopify.com", variant_ids=(333, 444))
+    lines = [{"variant_id": 333, "quantity": 1, "price": "1000.00"}]
+    _, c1 = intake_shopify_order(session, store, shopify_payload(order_id=7))
+    _, c2 = intake_shopify_order(session, other, shopify_payload(order_id=7, lines=lines))
+    assert c1 and c2
+
+
+def test_non_pakistani_store_uses_its_own_country(session):
+    uk = make_store(session, name="UK Shop", domain="uk.myshopify.com", country="GB",
+                    currency="GBP", variant_ids=(555, 666))
+    payload = shopify_payload(phone="07400 123456", lines=[{"variant_id": 555, "quantity": 1, "price": "20"}])
+    intake_shopify_order(session, uk, payload)
+    assert session.scalar(select(Customer.phone)) == "+447400123456"
+
+
+def sign(body: bytes, secret: str) -> str:
+    return base64.b64encode(hmac.new(secret.encode(), body, hashlib.sha256).digest()).decode()
 
 
 def test_verify_hmac():
     body = b'{"id": 1}'
-    sig = base64.b64encode(hmac.new(b"secret", body, hashlib.sha256).digest()).decode()
-    assert verify_hmac(body, sig, "secret")
-    assert not verify_hmac(body, sig, "wrong")
-    assert not verify_hmac(b'{"id": 2}', sig, "secret")
+    assert verify_hmac(body, sign(body, "secret"), "secret")
+    assert not verify_hmac(body, sign(body, "secret"), "wrong")
+    assert not verify_hmac(b'{"id": 2}', sign(body, "secret"), "secret")
 
 
-def test_webhook_requires_valid_signature(session, monkeypatch):
-    monkeypatch.setenv("SHOPIFY_WEBHOOK_SECRET", "secret")
+def test_webhook_uses_the_matching_stores_secret(session, store):
     app.dependency_overrides[get_session] = lambda: session
     client = TestClient(app)
-    body = json.dumps(payload()).encode()
+    body = json.dumps(shopify_payload()).encode()
+    url = "/webhooks/shopify/orders"
+    headers = {"X-Shopify-Shop-Domain": "demo.myshopify.com"}
 
-    bad = client.post("/webhooks/shopify/orders", content=body, headers={"X-Shopify-Hmac-Sha256": "nope"})
+    bad = client.post(url, content=body, headers={**headers, "X-Shopify-Hmac-Sha256": "nope"})
     assert bad.status_code == 401
 
-    sig = base64.b64encode(hmac.new(b"secret", body, hashlib.sha256).digest()).decode()
-    good = client.post("/webhooks/shopify/orders", content=body, headers={"X-Shopify-Hmac-Sha256": sig})
+    unknown = client.post(url, content=body, headers={
+        "X-Shopify-Shop-Domain": "ghost.myshopify.com", "X-Shopify-Hmac-Sha256": sign(body, "secret")})
+    assert unknown.status_code == 401
+
+    good = client.post(url, content=body, headers={**headers, "X-Shopify-Hmac-Sha256": sign(body, "secret")})
     assert good.status_code == 200 and good.json()["created"] is True
     app.dependency_overrides.clear()

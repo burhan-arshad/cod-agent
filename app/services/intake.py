@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.tables import Customer, Order, OrderItem, Variant
+from app.models.tables import Customer, Order, OrderItem, Product, Store, Variant
 from app.services.phone import normalize_phone
 
 
@@ -18,12 +18,14 @@ def _build_address(shipping: dict) -> str:
     return ", ".join(p for p in parts if p)
 
 
-def intake_shopify_order(session: Session, payload: dict) -> tuple[Order, bool]:
-    """Save a Shopify order. Returns (order, created). Safe to call twice."""
+def intake_shopify_order(session: Session, store: Store, payload: dict) -> tuple[Order, bool]:
+    """Save a Shopify order for one store. Returns (order, created). Safe to call twice."""
     external_id = str(payload["id"])
 
     existing = session.scalar(
-        select(Order).where(Order.source == "shopify", Order.external_id == external_id)
+        select(Order).where(
+            Order.store_id == store.id, Order.source == "shopify", Order.external_id == external_id
+        )
     )
     if existing:
         return existing, False
@@ -31,20 +33,25 @@ def intake_shopify_order(session: Session, payload: dict) -> tuple[Order, bool]:
     raw_phone = _pick_phone(payload)
     if not raw_phone:
         raise ValueError("Order has no phone number")
-    phone = normalize_phone(raw_phone)
+    phone = normalize_phone(raw_phone, store.default_country)
 
     shipping = payload.get("shipping_address") or {}
-    customer = session.scalar(select(Customer).where(Customer.phone == phone))
+    customer = session.scalar(
+        select(Customer).where(Customer.store_id == store.id, Customer.phone == phone)
+    )
     if customer is None:
-        customer = Customer(name=shipping.get("name") or "Unknown", phone=phone)
+        customer = Customer(store_id=store.id, name=shipping.get("name") or "Customer", phone=phone)
         session.add(customer)
         session.flush()
 
     # Merge lines of the same variant: quantity adds up, one row per variant.
     merged: dict[int, dict] = {}
     for line in payload.get("line_items", []):
+        # A store can only use its own variants (tenant isolation).
         variant = session.scalar(
-            select(Variant).where(Variant.shopify_variant_id == line["variant_id"])
+            select(Variant)
+            .join(Product, Variant.product_id == Product.id)
+            .where(Variant.shopify_variant_id == line["variant_id"], Product.store_id == store.id)
         )
         if variant is None:
             raise ValueError(f"Unknown variant: {line['variant_id']}")
@@ -57,6 +64,7 @@ def intake_shopify_order(session: Session, payload: dict) -> tuple[Order, bool]:
         raise ValueError("Order has no items")
 
     order = Order(
+        store_id=store.id,
         customer_id=customer.id,
         source="shopify",
         external_id=external_id,

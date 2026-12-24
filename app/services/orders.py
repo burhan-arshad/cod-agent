@@ -1,0 +1,85 @@
+"""Order workflow helpers used by the bot and by the human call queue."""
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory, Variant
+from app.services.status_machine import change_status
+
+CALL_RESULTS = ("confirmed", "cancelled", "no_answer")
+
+
+def transition(session: Session, order: Order, new_status: str, actor: str, reason: str = "") -> None:
+    """Change status through the status machine AND write a history row."""
+    old_status = order.status
+    change_status(order, new_status)  # raises InvalidTransition, so no history row is written
+    session.add(
+        StatusHistory(
+            order_id=order.id,
+            from_status=old_status,
+            to_status=new_status,
+            actor=actor,
+            reason=reason[:200],
+        )
+    )
+
+
+def order_lines(session: Session, order: Order) -> list[dict]:
+    rows = session.execute(
+        select(Product.name, Variant.label, OrderItem.quantity, OrderItem.unit_price)
+        .join(Variant, OrderItem.variant_id == Variant.id)
+        .join(Product, Variant.product_id == Product.id)
+        .where(OrderItem.order_id == order.id)
+    ).all()
+    return [
+        {"product": name, "label": label, "quantity": qty, "unit_price": price}
+        for name, label, qty, price in rows
+    ]
+
+
+def call_queue(session: Session, store_id: int) -> list[Order]:
+    """Orders a human must call: flagged by the bot, or suspicious (Pending). Oldest first."""
+    return list(
+        session.scalars(
+            select(Order)
+            .where(
+                Order.store_id == store_id,
+                Order.status.in_(["Confirming", "Pending"]),
+                or_(Order.needs_attention.is_(True), Order.status == "Pending"),
+            )
+            .order_by(Order.id)
+        )
+    )
+
+
+def record_call_result(
+    session: Session,
+    order: Order,
+    result: str,
+    actor: str,
+    new_address: str | None = None,
+    note: str | None = None,
+) -> None:
+    if result not in CALL_RESULTS:
+        raise ValueError(f"Unknown call result: {result}")
+    if order.status not in ("Confirming", "Pending"):
+        raise ValueError("Order is not waiting for verification")
+
+    who = f"human:{actor}"
+    if note:
+        order.customer_note = note[:300]
+
+    if result == "confirmed":
+        if new_address:
+            order.shipping_address = new_address[:255]
+        if order.status == "Pending":  # a call connected, so it can re-enter the normal flow
+            transition(session, order, "Confirming", who, "call connected")
+        transition(session, order, "Confirmed", who, "verified by call")
+        order.needs_attention = False
+    elif result == "cancelled":
+        transition(session, order, "Cancelled", who, "customer cancelled on call")
+        order.needs_attention = False
+    else:  # no_answer
+        order.call_attempts += 1
+        if order.status == "Confirming":
+            transition(session, order, "Pending", who, f"no answer (attempt {order.call_attempts})")
+        order.needs_attention = True
