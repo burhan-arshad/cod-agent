@@ -31,6 +31,7 @@ class Variant(Base):
     size: Mapped[int] = mapped_column()
     colour: Mapped[str] = mapped_column(String(30))
     stock: Mapped[int] = mapped_column(default=0)
+    shopify_variant_id: Mapped[int | None] = mapped_column(unique=True, nullable=True)
 
 
 class Order(Base):
@@ -45,6 +46,9 @@ class Order(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc)
     )
+    external_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
 
 
 class OrderItem(Base):

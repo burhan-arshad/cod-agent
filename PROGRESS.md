@@ -33,3 +33,10 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 ## Next: Module 2, Order status machine
 `New → Confirming → Confirmed → Packed → Dispatched → Delivered`, plus `Pending`, `Cancelled`, `Returned`.
 Sawal baqi: `Dispatched` ke baad customer cancel kahe to system kya kare, aur kyun?
+
+
+## Module 1: done (tables + tests)
+## Module 2: status machine done
+- Dispatched ke baad Cancelled allowed nahi, sirf Delivered ya Returned.
+- Delivered, Cancelled, Returned final statuses hain.
+- Order ka status sirf change_status() se badlega, seedha nahi.
