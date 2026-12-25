@@ -18,6 +18,7 @@ class Store(Base):
     default_country: Mapped[str] = mapped_column(String(2), default="PK")  # for phone parsing
     reply_language: Mapped[str] = mapped_column(String(20), default="english")
     currency: Mapped[str] = mapped_column(String(5), default="PKR")
+    duplicate_window_minutes: Mapped[int] = mapped_column(default=30)
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     # TODO: encrypt this before real clients are onboarded.
     shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -69,6 +70,7 @@ class Order(Base):
     bot_turns: Mapped[int] = mapped_column(default=0)
     customer_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     call_attempts: Mapped[int] = mapped_column(default=0)
+    duplicate_of: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
 
 
 class OrderItem(Base):

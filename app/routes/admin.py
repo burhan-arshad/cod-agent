@@ -4,17 +4,19 @@ import hmac
 import os
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from sqlalchemy import func, or_, select
+from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory, Store, Variant
+from app.services.status_machine import ALLOWED, InvalidTransition
+
 from app.db import get_session
-from app.models.tables import Customer, Order, Product, StatusHistory, Store, Variant
 from app.services.orders import call_queue, order_lines, record_call_result
-from app.services.status_machine import InvalidTransition
 from app.services.templates import TEXTS
+
 
 
 def require_admin(x_admin_key: str = Header(default="")):
@@ -32,6 +34,7 @@ class StoreIn(BaseModel):
     default_country: str = Field(default="PK", pattern=r"^[A-Za-z]{2}$")
     reply_language: str = "english"
     currency: str = Field(default="PKR", min_length=3, max_length=5)
+    duplicate_window_minutes: int = Field(default=30, ge=1, le=1440)
     shopify_domain: str | None = Field(default=None, max_length=100)
     shopify_webhook_secret: str | None = Field(default=None, max_length=100)
 
@@ -60,6 +63,11 @@ class CallResultIn(BaseModel):
     new_address: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=300)
 
+
+@router.get("/stores")
+def list_stores(session: Session = Depends(get_session)):
+    stores = session.scalars(select(Store).order_by(Store.id))
+    return [{"id": s.id, "name": s.name, "currency": s.currency} for s in stores]
 
 @router.post("/stores", status_code=201)
 def create_store(data: StoreIn, session: Session = Depends(get_session)):
@@ -109,6 +117,7 @@ def get_call_queue(store_id: int, session: Session = Depends(get_session)):
                 "total": sum(l["quantity"] * l["unit_price"] for l in lines),
                 "customer_note": order.customer_note,
                 "call_attempts": order.call_attempts,
+                "duplicate_of": order.duplicate_of,
             }
         )
     return result
@@ -144,4 +153,50 @@ def get_history(order_id: int, session: Session = Depends(get_session)):
             "at": r.created_at.isoformat(),
         }
         for r in rows
+    ]
+
+@router.get("/stores/{store_id}/orders")
+def list_orders(
+    store_id: int,
+    status: str | None = None,
+    q: str | None = Query(default=None, max_length=50),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+):
+    if session.get(Store, store_id) is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    if status is not None and status not in ALLOWED:
+        raise HTTPException(status_code=422, detail=f"Unknown status. Choose one of: {', '.join(ALLOWED)}")
+
+    total = (
+        select(func.coalesce(func.sum(OrderItem.quantity * OrderItem.unit_price), 0))
+        .where(OrderItem.order_id == Order.id)
+        .correlate(Order)
+        .scalar_subquery()
+    )
+    stmt = (
+        select(Order, Customer.name, Customer.phone, total)
+        .join(Customer, Order.customer_id == Customer.id)
+        .where(Order.store_id == store_id)
+    )
+    if status:
+        stmt = stmt.where(Order.status == status)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Customer.name.ilike(like), Customer.phone.like(like)))
+    rows = session.execute(stmt.order_by(Order.id.desc()).limit(limit).offset(offset)).all()
+    return [
+        {
+            "order_id": order.id,
+            "status": order.status,
+            "customer_name": name,
+            "phone": phone,
+            "total": int(amount),
+            "source": order.source,
+            "needs_attention": order.needs_attention,
+            "duplicate_of": order.duplicate_of,
+            "created_at": order.created_at.isoformat(),
+        }
+        for order, name, phone, amount in rows
     ]

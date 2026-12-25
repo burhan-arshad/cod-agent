@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.tables import Customer, Order, OrderItem, Product, Store, Variant
 from app.services.phone import normalize_phone
+from app.services.duplicates import flag_if_duplicate
 
 
 def _pick_phone(payload: dict) -> str | None:
@@ -83,4 +84,5 @@ def intake_shopify_order(session: Session, store: Store, payload: dict) -> tuple
             )
         )
     session.flush()
+    flag_if_duplicate(session, store, order)
     return order, True

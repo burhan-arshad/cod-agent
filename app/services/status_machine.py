@@ -6,7 +6,7 @@ class InvalidTransition(Exception):
 
 
 ALLOWED: dict[str, list[str]] = {
-    "New": ["Confirming", "Cancelled"],
+    "New": ["Confirming", "Pending", "Cancelled"],
     "Confirming": ["Confirmed", "Pending", "Cancelled"],
     "Pending": ["Confirming", "Cancelled"],
     "Confirmed": ["Packed", "Cancelled"],
