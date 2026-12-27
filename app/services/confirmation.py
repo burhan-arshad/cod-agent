@@ -43,13 +43,17 @@ def parse_intent(message: str) -> str | None:
     return None
 
 
-def build_summary(session: Session, store: Store, order: Order) -> str:
-    rows = session.execute(
+def _order_rows(session: Session, order: Order):
+    return session.execute(
         select(Product.name, Variant.label, OrderItem.quantity, OrderItem.unit_price)
         .join(Variant, OrderItem.variant_id == Variant.id)
         .join(Product, Variant.product_id == Product.id)
         .where(OrderItem.order_id == order.id)
     ).all()
+
+
+def build_summary(session: Session, store: Store, order: Order) -> str:
+    rows = _order_rows(session, order)
     lines = [
         t(store, "line", product=name, label=label, qty=qty, currency=store.currency, amount=qty * price)
         for name, label, qty, price in rows
@@ -68,12 +72,38 @@ def build_summary(session: Session, store: Store, order: Order) -> str:
     )
 
 
+def _clean_param(value: str) -> str:
+    """WhatsApp template values may not contain new lines, tabs or long runs of spaces, or be empty."""
+    return re.sub(r"\s+", " ", value).strip()[:900] or "-"
+
+
+def build_template_params(session: Session, store: Store, order: Order) -> list[str]:
+    """Values for the approved template: {{1}} name, {{2}} order id, {{3}} items, {{4}} total, {{5}} address."""
+    rows = _order_rows(session, order)
+    items = "; ".join(f"{name} ({label}) x {qty}" for name, label, qty, _ in rows)
+    total = sum(qty * price for _, _, qty, price in rows)
+    customer = session.get(Customer, order.customer_id)
+    return [
+        _clean_param(customer.name),
+        str(order.id),
+        _clean_param(items),
+        f"{store.currency} {total}",
+        _clean_param(order.shipping_address),
+    ]
+
+
 def start_confirmation(session: Session, order: Order, messenger: Messenger) -> None:
     transition(session, order, "Confirming", "bot", "confirmation message sent")  # may raise InvalidTransition
     store = session.get(Store, order.store_id)
     customer = session.get(Customer, order.customer_id)
-    messenger.send_text(customer.phone, build_summary(session, store, order))
-
+    if store.confirmation_template:
+        # We write first, so WhatsApp only allows an approved template here.
+        messenger.send_template(
+            customer.phone, store.confirmation_template, store.template_language,
+            build_template_params(session, store, order),
+        )
+    else:
+        messenger.send_text(customer.phone, build_summary(session, store, order))
 
 def _apply_intent(
     session: Session, store: Store, order: Order, intent: str, phone: str, messenger: Messenger, message: str
@@ -117,7 +147,8 @@ def _handle_unclear(
         messenger.send_text(phone, t(store, "handoff"))
         return order
 
-    result = understand(llm, store, build_summary(session, store, order), message) if llm else None
+    can_ask_llm = llm is not None and message.strip() != "" 
+    result = understand(llm, store, build_summary(session, store, order), message) if can_ask_llm else None
     if result is None or result.intent == "other":
         messenger.send_text(phone, t(store, "help"))
         return order

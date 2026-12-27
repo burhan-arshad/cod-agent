@@ -69,7 +69,19 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - `GET /stores/{id}/products` and `POST /variants/{id}/stock` for stock counts.
 - Known limit: two confirmations at the same instant on SQLite; PostgreSQL row locks later.
 
+
+## Module 8: WhatsApp Cloud API (done)
+- `GET /webhooks/whatsapp` (verify token handshake) and `POST /webhooks/whatsapp`
+  (Meta signature X-Hub-Signature-256 with the app secret, always 200 after a valid signature).
+- Inbound parsing: text, button, interactive; statuses ignored; other types get the help text.
+- Dedupe by Meta message id (`processed_messages`), because Meta retries.
+- Store found by `metadata.phone_number_id`; each store has its own number, token and template.
+- `WhatsAppMessenger` (send_text, send_template). Business-initiated first message must be an
+  approved template; replies inside the 24h window are plain text.
+- New clean Shopify order starts the confirmation automatically; duplicates stay with a human.
+  If WhatsApp fails the order stays New (never lost). `POST /orders/{id}/send-confirmation` resends.
+- Known limits: webhook runs synchronously, token not encrypted yet, one Meta app assumed.
+
 ## Next
-- Module 8: real WhatsApp Cloud API (send + receive).
-- Module 9: delivery-day reminders.
-- Later: React dashboard (Abdullah), AI voice calls, WooCommerce.
+- Module 9: delivery-day reminders (needs a scheduler and a second template).
+- Later: order taking over WhatsApp, React dashboard (Abdullah), AI voice calls, WooCommerce.

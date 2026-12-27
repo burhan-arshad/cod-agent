@@ -19,6 +19,11 @@ class Store(Base):
     reply_language: Mapped[str] = mapped_column(String(20), default="english")
     currency: Mapped[str] = mapped_column(String(5), default="PKR")
     duplicate_window_minutes: Mapped[int] = mapped_column(default=30)
+    whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
+    # TODO: encrypt this before real clients are onboarded.
+    whatsapp_access_token: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    confirmation_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    template_language: Mapped[str] = mapped_column(String(10), default="en")
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     # TODO: encrypt this before real clients are onboarded.
     shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -97,6 +102,17 @@ class StatusHistory(Base):
     to_status: Mapped[str] = mapped_column(String(20))
     actor: Mapped[str] = mapped_column(String(50))  # "bot", "customer", "human:Ali"
     reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+class ProcessedMessage(Base):
+    """WhatsApp message ids we already handled. Meta retries, so we must not handle one twice."""
+
+    __tablename__ = "processed_messages"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)  # Meta's message id (wamid...)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

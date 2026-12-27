@@ -8,6 +8,7 @@ from app.db import get_session
 from app.models.tables import Store
 from app.services.intake import intake_shopify_order
 from app.services.shopify_security import verify_hmac
+from app.services import whatsapp as wa
 
 router = APIRouter()
 
@@ -32,4 +33,11 @@ async def shopify_orders(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     session.commit()
-    return {"order_id": order.id, "created": created}
+
+    # New clean order + store has WhatsApp connected: ask the customer to confirm right away.
+    confirmation_sent = False
+    if created and order.status == "New":
+        messenger = wa.messenger_for_store(store)
+        if messenger is not None:
+            confirmation_sent = wa.try_start_confirmation(session, order, messenger)
+    return {"order_id": order.id, "created": created, "confirmation_sent": confirmation_sent}

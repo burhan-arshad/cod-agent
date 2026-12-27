@@ -17,6 +17,10 @@ from app.db import get_session
 from app.services.templates import TEXTS
 from app.services.orders import call_queue, order_lines, record_call_result, transition
 
+from app.services import whatsapp as wa
+from app.services.confirmation import start_confirmation
+from app.services.messaging import MessengerError
+
 
 def require_admin(x_admin_key: str = Header(default="")):
     expected = os.getenv("ADMIN_API_KEY", "")
@@ -55,6 +59,11 @@ class ProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     variants: list[VariantIn] = Field(min_length=1)
 
+class WhatsAppConfigIn(BaseModel):
+    phone_number_id: str = Field(min_length=3, max_length=40, pattern=r"^\d+$")
+    access_token: str = Field(min_length=10, max_length=500)
+    confirmation_template: str | None = Field(default=None, max_length=100, pattern=r"^[a-z0-9_]+$")
+    template_language: str = Field(default="en", max_length=10)
 
 class StatusChangeIn(BaseModel):
     status: Literal["Packed", "Dispatched", "Delivered", "Returned", "Cancelled"]
@@ -258,3 +267,42 @@ def set_stock(variant_id: int, data: StockIn, session: Session = Depends(get_ses
     variant.stock = data.stock
     session.commit()
     return {"variant_id": variant.id, "stock": variant.stock}
+
+@router.post("/stores/{store_id}/whatsapp")
+def set_whatsapp(store_id: int, data: WhatsAppConfigIn, session: Session = Depends(get_session)):
+    """Connect a store's WhatsApp number. The token is stored but never sent back."""
+    store = session.get(Store, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    store.whatsapp_phone_number_id = data.phone_number_id
+    store.whatsapp_access_token = data.access_token
+    store.confirmation_template = data.confirmation_template
+    store.template_language = data.template_language
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="This phone number id belongs to another store")
+    return {"connected": True, "confirmation_template": store.confirmation_template}
+
+
+@router.post("/orders/{order_id}/send-confirmation")
+def send_confirmation(order_id: int, session: Session = Depends(get_session)):
+    """Send (or resend) the confirmation message through the store's real WhatsApp number."""
+    order = session.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    store = session.get(Store, order.store_id)
+    messenger = wa.messenger_for_store(store)
+    if messenger is None:
+        raise HTTPException(status_code=409, detail="WhatsApp is not connected for this store")
+    try:
+        start_confirmation(session, order, messenger)
+    except InvalidTransition as e:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(e))
+    except MessengerError as e:
+        session.rollback()
+        raise HTTPException(status_code=502, detail=f"WhatsApp send failed: {e}")
+    session.commit()
+    return {"status": order.status}
