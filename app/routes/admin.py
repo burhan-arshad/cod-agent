@@ -21,6 +21,9 @@ from app.services import whatsapp as wa
 from app.services.confirmation import start_confirmation
 from app.services.messaging import MessengerError
 
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+from app.services.reminders import run_reminders, validate_timezone
 
 def require_admin(x_admin_key: str = Header(default="")):
     expected = os.getenv("ADMIN_API_KEY", "")
@@ -38,8 +41,14 @@ class StoreIn(BaseModel):
     reply_language: str = "english"
     currency: str = Field(default="PKR", min_length=3, max_length=5)
     duplicate_window_minutes: int = Field(default=30, ge=1, le=1440)
+    timezone_name: str = "UTC"
     shopify_domain: str | None = Field(default=None, max_length=100)
     shopify_webhook_secret: str | None = Field(default=None, max_length=100)
+
+    @field_validator("timezone_name")
+    @classmethod
+    def timezone_must_exist(cls, value: str) -> str:
+        return validate_timezone(value)
 
     @field_validator("reply_language")
     @classmethod
@@ -65,8 +74,19 @@ class WhatsAppConfigIn(BaseModel):
     confirmation_template: str | None = Field(default=None, max_length=100, pattern=r"^[a-z0-9_]+$")
     template_language: str = Field(default="en", max_length=10)
 
+
+class ReminderConfigIn(BaseModel):
+    reminder_template: str | None = Field(default=None, max_length=100, pattern=r"^[a-z0-9_]+$")
+    reminder_hour: int = Field(default=9, ge=0, le=23)
+    timezone_name: str
+
+    @field_validator("timezone_name")
+    @classmethod
+    def timezone_must_exist(cls, value: str) -> str:
+        return validate_timezone(value)
 class StatusChangeIn(BaseModel):
     status: Literal["Packed", "Dispatched", "Delivered", "Returned", "Cancelled"]
+    expected_delivery_date: date | None = None
     actor: str = Field(min_length=1, max_length=40)
     reason: str | None = Field(default=None, max_length=150)
     tracking_number: str | None = Field(default=None, max_length=50)
@@ -215,6 +235,8 @@ def list_orders(
             "needs_attention": order.needs_attention,
             "duplicate_of": order.duplicate_of,
             "tracking_number": order.tracking_number,
+            "expected_delivery_date": order.expected_delivery_date.isoformat() if order.expected_delivery_date else None,
+            "reminder_sent": order.reminder_sent_at is not None,
             "created_at": order.created_at.isoformat(),
         }
         for order, name, phone, amount in rows
@@ -229,6 +251,13 @@ def change_order_status(order_id: int, data: StatusChangeIn, session: Session = 
         raise HTTPException(status_code=404, detail="Order not found")
     if data.tracking_number and data.status != "Dispatched":
         raise HTTPException(status_code=422, detail="tracking_number is only for Dispatched")
+    if data.expected_delivery_date is not None:
+        if data.status != "Dispatched":
+            raise HTTPException(status_code=422, detail="expected_delivery_date is only for Dispatched")
+        store = session.get(Store, order.store_id)
+        store_today = datetime.now(timezone.utc).astimezone(ZoneInfo(store.timezone_name)).date()
+        if data.expected_delivery_date < store_today:
+            raise HTTPException(status_code=422, detail="expected_delivery_date is in the past")
     try:
         transition(session, order, data.status, f"human:{data.actor}", data.reason or "")
     except (InvalidTransition, ValueError) as e:  # InsufficientStock is a ValueError
@@ -236,6 +265,8 @@ def change_order_status(order_id: int, data: StatusChangeIn, session: Session = 
         raise HTTPException(status_code=409, detail=str(e))
     if data.tracking_number:
         order.tracking_number = data.tracking_number
+    if data.expected_delivery_date is not None:
+        order.expected_delivery_date = data.expected_delivery_date
     session.commit()
     return {"status": order.status, "stock_reserved": order.stock_reserved}
 
@@ -306,3 +337,24 @@ def send_confirmation(order_id: int, session: Session = Depends(get_session)):
         raise HTTPException(status_code=502, detail=f"WhatsApp send failed: {e}")
     session.commit()
     return {"status": order.status}
+
+
+@router.post("/stores/{store_id}/reminders")
+def set_reminders(store_id: int, data: ReminderConfigIn, session: Session = Depends(get_session)):
+    """Delivery-day reminder settings: template name, local hour, and the store's timezone."""
+    store = session.get(Store, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    store.reminder_template = data.reminder_template
+    store.reminder_hour = data.reminder_hour
+    store.timezone_name = data.timezone_name
+    session.commit()
+    return {"reminder_template": store.reminder_template, "reminder_hour": store.reminder_hour,
+            "timezone_name": store.timezone_name}
+
+
+@router.post("/reminders/run")
+def run_reminders_now(session: Session = Depends(get_session)):
+    """Run the reminder job right now (the background loop does the same every few minutes)."""
+    result = run_reminders(session)
+    return {"sent": result.sent, "failed": result.failed}

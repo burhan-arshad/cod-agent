@@ -1,5 +1,6 @@
+import asyncio
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,12 +8,21 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models.tables  # noqa: F401  (registers tables)
 from app.db import Base, engine
 from app.routes import admin, dev, shopify, whatsapp
+from app.services.scheduler import reminder_loop
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
+    task = None
+    minutes = int(os.getenv("REMINDER_INTERVAL_MINUTES", "15"))  # 0 turns the loop off
+    if minutes > 0:
+        task = asyncio.create_task(reminder_loop(minutes * 60))
     yield
+    if task is not None:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(title="COD Order Verification Agent", lifespan=lifespan)

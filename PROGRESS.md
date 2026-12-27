@@ -82,6 +82,17 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
   If WhatsApp fails the order stays New (never lost). `POST /orders/{id}/send-confirmation` resends.
 - Known limits: webhook runs synchronously, token not encrypted yet, one Meta app assumed.
 
+## Module 9: Delivery-day reminders (done)
+- Seller gives `expected_delivery_date` when dispatching (not in the past, store's timezone).
+- Store settings: `timezone_name`, `reminder_template`, `reminder_hour`
+  (`POST /stores/{id}/reminders`).
+- `run_reminders`: only Dispatched orders, only on the delivery day (store-local date), after the
+  reminder hour, once per order. Claim first (atomic UPDATE), release the claim if sending fails.
+- Background loop in the app (`REMINDER_INTERVAL_MINUTES`, default 15, 0 = off) and
+  `POST /reminders/run` for cron/manual runs. Business-initiated, so it uses a template.
+- Known limits: date given by the seller (no courier API yet), no endpoint to change the date,
+  loop sleeps when the host sleeps, missed day = no reminder.
+
 ## Next
-- Module 9: delivery-day reminders (needs a scheduler and a second template).
-- Later: order taking over WhatsApp, React dashboard (Abdullah), AI voice calls, WooCommerce.
+- Module 10: ideas: order taking over WhatsApp, risk score, analytics, encrypt stored tokens.
+- Later: React dashboard (Abdullah), AI voice calls, WooCommerce, courier APIs.

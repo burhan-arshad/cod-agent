@@ -1,8 +1,8 @@
 """Database tables. Every business table belongs to a Store (multi-tenant SaaS)."""
-from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+from datetime import date, datetime, timezone
+from sqlalchemy import Date, DateTime, ForeignKey, String, UniqueConstraint
 
 from app.db import Base
 
@@ -24,6 +24,9 @@ class Store(Base):
     whatsapp_access_token: Mapped[str | None] = mapped_column(String(500), nullable=True)
     confirmation_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
     template_language: Mapped[str] = mapped_column(String(10), default="en")
+    timezone_name: Mapped[str] = mapped_column(String(50), default="UTC")  # e.g. Asia/Karachi
+    reminder_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reminder_hour: Mapped[int] = mapped_column(default=9)  # local hour after which reminders go out
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     # TODO: encrypt this before real clients are onboarded.
     shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -78,6 +81,8 @@ class Order(Base):
     duplicate_of: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
     stock_reserved: Mapped[bool] = mapped_column(default=False)
     tracking_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    expected_delivery_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class OrderItem(Base):
