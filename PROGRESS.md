@@ -106,7 +106,17 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - Format and the agent prompt: `docs/WHATSAPP_AGENT_FORMAT.md`.
 - Known limits: no rate limit, leaked key can create fake orders until replaced, no edit after import.
 
+## Module 11: Security hardening (done)
+- Store secrets (Shopify webhook secret, WhatsApp token) are encrypted in the database with Fernet
+  via the `EncryptedString` column type. The master key is only in `SECRETS_ENCRYPTION_KEY` (.env).
+  Several keys (new,old) allow rotation; `python -m scripts.encrypt_existing` migrates old plaintext
+  rows and re-encrypts after a rotation. The app refuses to start without the key.
+- Rate limit on wrong admin/agent keys (default 5 in 15 min, then 429 + Retry-After, even for the
+  right key). X-Forwarded-For is trusted only when TRUST_PROXY_HEADERS=1.
+- `scripts/check_secrets.py` (also as a pre-commit hook) finds API keys, tokens and .env/.db files.
+- Known limits: limiter is in memory (per process), key and database on one server, one shared admin key.
+
 ## Next
-- Module 11: security hardening (encrypt stored tokens and secrets).
-- Then: analytics (confirm and return rate by source), risk score, final recap file with quiz test.
+- Module 12: analytics (confirm and return rate, by source and by day).
+- Then: risk score, the final recap file with a quiz test.
 - Later: React dashboard (Abdullah), AI voice calls, WooCommerce, courier APIs.

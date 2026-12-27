@@ -2,10 +2,23 @@
 
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import date, datetime, timezone
-from sqlalchemy import Date, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Date, DateTime, ForeignKey, String, Text, TypeDecorator, UniqueConstraint
 
 from app.db import Base
+from app.services import secrets_box
 
+class EncryptedString(TypeDecorator):
+    """A text column that is encrypted on the way in and decrypted on the way out.
+    The rest of the code just sees normal strings."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else secrets_box.encrypt(value)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else secrets_box.decrypt(value)
 
 class Store(Base):
     """One seller / client of the SaaS. All per-store settings live here, not in .env."""
@@ -20,7 +33,7 @@ class Store(Base):
     currency: Mapped[str] = mapped_column(String(5), default="PKR")
     duplicate_window_minutes: Mapped[int] = mapped_column(default=30)
     whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
-    # TODO: encrypt this before real clients are onboarded.
+    whatsapp_access_token: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
     whatsapp_access_token: Mapped[str | None] = mapped_column(String(500), nullable=True)
     confirmation_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
     template_language: Mapped[str] = mapped_column(String(10), default="en")
@@ -29,7 +42,7 @@ class Store(Base):
     reminder_hour: Mapped[int] = mapped_column(default=9)  # local hour after which reminders go out
     agent_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
-    # TODO: encrypt this before real clients are onboarded.
+    shopify_webhook_secret: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
     shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 

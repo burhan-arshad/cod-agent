@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from app.services.rate_limit import admin_limiter, client_ip
 from sqlalchemy import func, or_, select
 from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory, Store, Variant
 from app.services.status_machine import ALLOWED, InvalidTransition
@@ -26,10 +27,17 @@ from zoneinfo import ZoneInfo
 from app.services.reminders import run_reminders, validate_timezone
 from app.services.agent_keys import hash_agent_key, new_agent_key
 
-def require_admin(x_admin_key: str = Header(default="")):
+def require_admin(request: Request, x_admin_key: str = Header(default="")):
+    ip = client_ip(request)
+    wait = admin_limiter.blocked_for(ip)
+    if wait:
+        raise HTTPException(status_code=429, detail="Too many wrong keys. Try again later.",
+                            headers={"Retry-After": str(wait)})
     expected = os.getenv("ADMIN_API_KEY", "")
     if not expected or not hmac.compare_digest(x_admin_key.encode(), expected.encode()):
+        admin_limiter.record_failure(ip)
         raise HTTPException(status_code=401, detail="Invalid admin key")
+    admin_limiter.reset(ip)
 
 
 router = APIRouter(dependencies=[Depends(require_admin)])

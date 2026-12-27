@@ -1,5 +1,6 @@
 """Routes for the WhatsApp order agent. The agent key can only do these two things, for its own store."""
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from app.services.rate_limit import agent_limiter, client_ip
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,12 +14,20 @@ from app.services.intake import import_agent_order
 router = APIRouter(prefix="/agent")
 
 
-def store_from_agent_key(x_agent_key: str = Header(default=""), session: Session = Depends(get_session)) -> Store:
+def store_from_agent_key(request: Request, x_agent_key: str = Header(default=""),
+                         session: Session = Depends(get_session)) -> Store:
+    ip = client_ip(request)
+    wait = agent_limiter.blocked_for(ip)
+    if wait:
+        raise HTTPException(status_code=429, detail="Too many wrong keys. Try again later.",
+                            headers={"Retry-After": str(wait)})
     store = None
     if x_agent_key:
         store = session.scalar(select(Store).where(Store.agent_key_hash == hash_agent_key(x_agent_key)))
     if store is None:
+        agent_limiter.record_failure(ip)
         raise HTTPException(status_code=401, detail="Invalid agent key")
+    agent_limiter.reset(ip)
     return store
 
 

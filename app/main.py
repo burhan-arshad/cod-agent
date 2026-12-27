@@ -9,10 +9,12 @@ import app.models.tables  # noqa: F401  (registers tables)
 from app.db import Base, engine
 from app.services.scheduler import reminder_loop
 from app.routes import admin, agent, dev, shopify, whatsapp
+from app.services import secrets_box
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    secrets_box.check_ready()
     Base.metadata.create_all(engine)
     task = None
     minutes = int(os.getenv("REMINDER_INTERVAL_MINUTES", "15"))  # 0 turns the loop off
