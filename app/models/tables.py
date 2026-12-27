@@ -71,6 +71,8 @@ class Order(Base):
     customer_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     call_attempts: Mapped[int] = mapped_column(default=0)
     duplicate_of: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
+    stock_reserved: Mapped[bool] = mapped_column(default=False)
+    tracking_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
 
 class OrderItem(Base):

@@ -10,6 +10,7 @@ from app.services.phone import normalize_phone
 from app.services.orders import transition
 from app.services.templates import text as t
 from app.services.understanding import safe_reply, understand
+from app.services.stock import InsufficientStock
 
 # Keywords for the rules. English and Roman Urdu are both recognised for every store.
 DIGIT_INTENT = {"1": "confirm", "2": "change", "3": "cancel"}
@@ -92,7 +93,13 @@ def _apply_intent(
         order.needs_attention = True
         messenger.send_text(phone, t(store, "call_ack"))
     else:
-        transition(session, order, "Confirmed", "customer", "customer confirmed by message")
+        try:
+            transition(session, order, "Confirmed", "customer", "customer confirmed by message")
+        except InsufficientStock:
+            order.needs_attention = True
+            order.customer_note = "Customer confirmed but stock is short"
+            messenger.send_text(phone, t(store, "handoff"))
+            return order
         messenger.send_text(phone, t(store, "confirmed", order_id=order.id))
     return order
 

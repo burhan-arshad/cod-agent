@@ -14,9 +14,8 @@ from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory
 from app.services.status_machine import ALLOWED, InvalidTransition
 
 from app.db import get_session
-from app.services.orders import call_queue, order_lines, record_call_result
 from app.services.templates import TEXTS
-
+from app.services.orders import call_queue, order_lines, record_call_result, transition
 
 
 def require_admin(x_admin_key: str = Header(default="")):
@@ -56,6 +55,16 @@ class ProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     variants: list[VariantIn] = Field(min_length=1)
 
+
+class StatusChangeIn(BaseModel):
+    status: Literal["Packed", "Dispatched", "Delivered", "Returned", "Cancelled"]
+    actor: str = Field(min_length=1, max_length=40)
+    reason: str | None = Field(default=None, max_length=150)
+    tracking_number: str | None = Field(default=None, max_length=50)
+
+
+class StockIn(BaseModel):
+    stock: int = Field(ge=0, le=1_000_000)
 
 class CallResultIn(BaseModel):
     result: Literal["confirmed", "cancelled", "no_answer"]
@@ -196,7 +205,56 @@ def list_orders(
             "source": order.source,
             "needs_attention": order.needs_attention,
             "duplicate_of": order.duplicate_of,
+            "tracking_number": order.tracking_number,
             "created_at": order.created_at.isoformat(),
         }
         for order, name, phone, amount in rows
     ]
+
+
+@router.post("/orders/{order_id}/status")
+def change_order_status(order_id: int, data: StatusChangeIn, session: Session = Depends(get_session)):
+    """Seller side of the lifecycle: Packed, Dispatched, Delivered, Returned, Cancelled."""
+    order = session.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if data.tracking_number and data.status != "Dispatched":
+        raise HTTPException(status_code=422, detail="tracking_number is only for Dispatched")
+    try:
+        transition(session, order, data.status, f"human:{data.actor}", data.reason or "")
+    except (InvalidTransition, ValueError) as e:  # InsufficientStock is a ValueError
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(e))
+    if data.tracking_number:
+        order.tracking_number = data.tracking_number
+    session.commit()
+    return {"status": order.status, "stock_reserved": order.stock_reserved}
+
+
+@router.get("/stores/{store_id}/products")
+def list_products(store_id: int, session: Session = Depends(get_session)):
+    if session.get(Store, store_id) is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    products = session.scalars(select(Product).where(Product.store_id == store_id).order_by(Product.id))
+    result = []
+    for product in products:
+        variants = session.scalars(select(Variant).where(Variant.product_id == product.id).order_by(Variant.id))
+        result.append(
+            {
+                "product_id": product.id,
+                "name": product.name,
+                "variants": [{"variant_id": v.id, "label": v.label, "stock": v.stock} for v in variants],
+            }
+        )
+    return result
+
+
+@router.post("/variants/{variant_id}/stock")
+def set_stock(variant_id: int, data: StockIn, session: Session = Depends(get_session)):
+    """Set the stock you physically have available (orders already confirmed are subtracted)."""
+    variant = session.get(Variant, variant_id)
+    if variant is None:
+        raise HTTPException(status_code=404, detail="Variant not found")
+    variant.stock = data.stock
+    session.commit()
+    return {"variant_id": variant.id, "stock": variant.stock}

@@ -59,8 +59,17 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
   store's window (default 30 min). Flagged as Pending with `duplicate_of`, never deleted.
 - Cancelled earlier orders and retried webhooks are not flagged.
 
+## Module 7: Order lifecycle + stock (done)
+- `POST /orders/{id}/status` for Packed, Dispatched (tracking number), Delivered, Returned, Cancelled.
+- Stock is taken when an order becomes Confirmed, given back on Cancelled or Returned.
+  `stock_reserved` flag makes sure it is never taken or returned twice.
+- Check all items first, then take: an order never reserves half its items.
+- Not enough stock: customer text confirm goes to a human, call confirm returns 409.
+- All of it lives inside `transition()`, so every path (bot, call, seller) keeps stock correct.
+- `GET /stores/{id}/products` and `POST /variants/{id}/stock` for stock counts.
+- Known limit: two confirmations at the same instant on SQLite; PostgreSQL row locks later.
+
 ## Next
-- Module 7: order lifecycle API (Packed, Dispatched, Delivered, Returned) + stock handling.
 - Module 8: real WhatsApp Cloud API (send + receive).
 - Module 9: delivery-day reminders.
 - Later: React dashboard (Abdullah), AI voice calls, WooCommerce.

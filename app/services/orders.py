@@ -4,14 +4,25 @@ from sqlalchemy.orm import Session
 
 from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory, Variant
 from app.services.status_machine import change_status
+from app.services.stock import InsufficientStock, release_stock, reserve_stock
 
 CALL_RESULTS = ("confirmed", "cancelled", "no_answer")
 
 
 def transition(session: Session, order: Order, new_status: str, actor: str, reason: str = "") -> None:
-    """Change status through the status machine AND write a history row."""
+    """Change status through the status machine, move stock, AND write a history row."""
     old_status = order.status
-    change_status(order, new_status)  # raises InvalidTransition, so no history row is written
+    change_status(order, new_status)  # raises InvalidTransition, so nothing below runs
+    try:
+        if new_status == "Confirmed":
+            reserve_stock(session, order)
+        elif new_status in ("Cancelled", "Returned"):
+            release_stock(session, order)
+    except InsufficientStock:
+        order.status = old_status  # confirming failed, the order stays where it was
+        raise
+    if new_status in ("Cancelled", "Delivered", "Returned"):
+        order.needs_attention = False
     session.add(
         StatusHistory(
             order_id=order.id,
@@ -21,7 +32,6 @@ def transition(session: Session, order: Order, new_status: str, actor: str, reas
             reason=reason[:200],
         )
     )
-
 
 def order_lines(session: Session, order: Order) -> list[dict]:
     rows = session.execute(
