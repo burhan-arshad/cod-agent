@@ -24,6 +24,7 @@ from app.services.messaging import MessengerError
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from app.services.reminders import run_reminders, validate_timezone
+from app.services.agent_keys import hash_agent_key, new_agent_key
 
 def require_admin(x_admin_key: str = Header(default="")):
     expected = os.getenv("ADMIN_API_KEY", "")
@@ -61,6 +62,7 @@ class StoreIn(BaseModel):
 class VariantIn(BaseModel):
     label: str = Field(min_length=1, max_length=60)
     stock: int = Field(default=0, ge=0)
+    price: int | None = Field(default=None, ge=0, le=10_000_000)
     shopify_variant_id: int | None = None
 
 
@@ -95,6 +97,8 @@ class StatusChangeIn(BaseModel):
 class StockIn(BaseModel):
     stock: int = Field(ge=0, le=1_000_000)
 
+class PriceIn(BaseModel):
+    price: int = Field(ge=0, le=10_000_000)
 class CallResultIn(BaseModel):
     result: Literal["confirmed", "cancelled", "no_answer"]
     actor: str = Field(min_length=1, max_length=40)
@@ -283,7 +287,7 @@ def list_products(store_id: int, session: Session = Depends(get_session)):
             {
                 "product_id": product.id,
                 "name": product.name,
-                "variants": [{"variant_id": v.id, "label": v.label, "stock": v.stock} for v in variants],
+                "variants": [{"variant_id": v.id, "label": v.label, "stock": v.stock, "price": v.price} for v in variants],
             }
         )
     return result
@@ -358,3 +362,25 @@ def run_reminders_now(session: Session = Depends(get_session)):
     """Run the reminder job right now (the background loop does the same every few minutes)."""
     result = run_reminders(session)
     return {"sent": result.sent, "failed": result.failed}
+
+@router.post("/variants/{variant_id}/price")
+def set_price(variant_id: int, data: PriceIn, session: Session = Depends(get_session)):
+    """Catalog price in whole currency units. WhatsApp orders are always priced from here."""
+    variant = session.get(Variant, variant_id)
+    if variant is None:
+        raise HTTPException(status_code=404, detail="Variant not found")
+    variant.price = data.price
+    session.commit()
+    return {"variant_id": variant.id, "price": variant.price}
+
+
+@router.post("/stores/{store_id}/agent-key")
+def create_agent_key(store_id: int, session: Session = Depends(get_session)):
+    """Make (or replace) the store's WhatsApp-agent key. It is shown ONCE; only its hash is stored."""
+    store = session.get(Store, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    key = new_agent_key()
+    store.agent_key_hash = hash_agent_key(key)
+    session.commit()
+    return {"agent_key": key, "note": "Save it now. It cannot be shown again, only replaced."}

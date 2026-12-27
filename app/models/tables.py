@@ -27,6 +27,7 @@ class Store(Base):
     timezone_name: Mapped[str] = mapped_column(String(50), default="UTC")  # e.g. Asia/Karachi
     reminder_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
     reminder_hour: Mapped[int] = mapped_column(default=9)  # local hour after which reminders go out
+    agent_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     # TODO: encrypt this before real clients are onboarded.
     shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -57,6 +58,7 @@ class Variant(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
     label: Mapped[str] = mapped_column(String(60))  # e.g. "Size 38 / Black" or "Large"
     stock: Mapped[int] = mapped_column(default=0)
+    price: Mapped[int | None] = mapped_column(nullable=True)  # catalog price, used for WhatsApp orders
     shopify_variant_id: Mapped[int | None] = mapped_column(unique=True, nullable=True)
 
 

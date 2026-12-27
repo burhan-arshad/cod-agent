@@ -150,3 +150,12 @@ def try_start_confirmation(session: Session, order: Order, messenger: Messenger)
         session.rollback()
         logger.warning("Confirmation for order %s not sent: %s", order.id, e)
         return False
+
+def auto_confirm(session: Session, store: Store, order: Order, created: bool) -> bool:
+    """A new clean order of a store with WhatsApp connected gets its confirmation straight away."""
+    if not created or order.status != "New":
+        return False
+    messenger = messenger_for_store(store)
+    if messenger is None:
+        return False
+    return try_start_confirmation(session, order, messenger)

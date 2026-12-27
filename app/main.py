@@ -7,8 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import app.models.tables  # noqa: F401  (registers tables)
 from app.db import Base, engine
-from app.routes import admin, dev, shopify, whatsapp
 from app.services.scheduler import reminder_loop
+from app.routes import admin, agent, dev, shopify, whatsapp
 
 
 @asynccontextmanager
@@ -38,6 +38,7 @@ app.add_middleware(
 app.include_router(shopify.router)
 app.include_router(admin.router)
 app.include_router(whatsapp.router)
+app.include_router(agent.router)
 if os.getenv("APP_ENV") == "dev":  # never enabled in production
     app.include_router(dev.router)
 

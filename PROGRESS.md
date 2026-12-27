@@ -93,6 +93,20 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - Known limits: date given by the seller (no courier API yet), no endpoint to change the date,
   loop sleeps when the host sleeps, missed day = no reminder.
 
+## Module 10: WhatsApp orders via an agent (done)
+- Orders are placed on Shopify (webhook) or collected by a WhatsApp agent (AI or human) that imports them.
+- `create_order()` is the single place that creates an order; Shopify and the agent only map their data.
+- Agent routes: `GET /agent/catalog`, `POST /agent/orders/import`, key in header `X-Agent-Key`.
+- Per-store agent key (`POST /stores/{id}/agent-key`): random, shown once, only its SHA-256 hash is stored;
+  a new key replaces the old one. The agent key cannot open admin routes and the admin key cannot open
+  agent routes. The store comes from the key, so one store can never touch another.
+- Prices always come from the catalog (`variants.price`), never from the agent.
+- Idempotent by `external_id`. Imported orders get duplicate check, confirmation, stock and
+  reminders exactly like Shopify orders.
+- Format and the agent prompt: `docs/WHATSAPP_AGENT_FORMAT.md`.
+- Known limits: no rate limit, leaked key can create fake orders until replaced, no edit after import.
+
 ## Next
-- Module 10: ideas: order taking over WhatsApp, risk score, analytics, encrypt stored tokens.
+- Module 11: security hardening (encrypt stored tokens and secrets).
+- Then: analytics (confirm and return rate by source), risk score, final recap file with quiz test.
 - Later: React dashboard (Abdullah), AI voice calls, WooCommerce, courier APIs.

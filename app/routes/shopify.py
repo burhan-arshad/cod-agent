@@ -35,9 +35,5 @@ async def shopify_orders(
     session.commit()
 
     # New clean order + store has WhatsApp connected: ask the customer to confirm right away.
-    confirmation_sent = False
-    if created and order.status == "New":
-        messenger = wa.messenger_for_store(store)
-        if messenger is not None:
-            confirmation_sent = wa.try_start_confirmation(session, order, messenger)
+    confirmation_sent = wa.auto_confirm(session, store, order, created)
     return {"order_id": order.id, "created": created, "confirmation_sent": confirmation_sent}
