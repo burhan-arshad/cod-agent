@@ -12,6 +12,7 @@ from app.models.tables import Order, ProcessedMessage, Store
 from app.services.confirmation import handle_reply, start_confirmation
 from app.services.llm import LLMClient
 from app.services.messaging import Messenger, MessengerError
+from app.services.messaging import dev_messenger
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,8 @@ class WhatsAppMessenger:
 
 def messenger_for_store(store: Store) -> Messenger | None:
     """A real WhatsApp sender if the store has connected its number, otherwise None."""
+    if os.getenv("APP_ENV") == "dev" and os.getenv("DEV_FAKE_WHATSAPP") == "1":
+        return dev_messenger  # nothing leaves this computer
     if not (store.whatsapp_phone_number_id and store.whatsapp_access_token):
         return None
     return WhatsAppMessenger(

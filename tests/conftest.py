@@ -13,6 +13,7 @@ PHONE = "+923001234567"
 @pytest.fixture(autouse=True)
 def _security_setup(monkeypatch):
     monkeypatch.setenv("SECRETS_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.delenv("DEV_FAKE_WHATSAPP", raising=False)
     from app.services.rate_limit import admin_limiter, agent_limiter
     admin_limiter.reset()
     agent_limiter.reset()

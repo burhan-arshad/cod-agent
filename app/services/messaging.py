@@ -24,3 +24,5 @@ class FakeMessenger:
     def send_template(self, phone: str, name: str, language: str, params: list[str]) -> None:
         self.templates.append({"phone": phone, "name": name, "language": language, "params": params})
         self.sent.append((phone, f"[template {name}/{language}] " + " | ".join(params)))
+
+dev_messenger = FakeMessenger()  # shared by /dev routes and DEV_FAKE_WHATSAPP

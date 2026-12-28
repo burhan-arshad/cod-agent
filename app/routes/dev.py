@@ -9,9 +9,9 @@ from app.services.confirmation import handle_reply, start_confirmation
 from app.services.llm import llm_from_env
 from app.services.messaging import FakeMessenger
 from app.services.status_machine import InvalidTransition
+from app.services.messaging import dev_messenger as messenger
 
 router = APIRouter(prefix="/dev")
-messenger = FakeMessenger()
 llm = llm_from_env()
 
 

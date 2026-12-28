@@ -66,6 +66,11 @@ class StoreIn(BaseModel):
             raise ValueError(f"Unsupported language. Choose one of: {', '.join(TEXTS)}")
         return value
 
+    @field_validator("shopify_domain", "shopify_webhook_secret")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
 
 class VariantIn(BaseModel):
     label: str = Field(min_length=1, max_length=60)
@@ -130,6 +135,63 @@ def create_store(data: StoreIn, session: Session = Depends(get_session)):
         raise HTTPException(status_code=409, detail="This Shopify domain is already registered")
     return {"id": store.id}
 
+
+def _get_or_404(session: Session, model, row_id: int):
+    row = session.get(model, row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"{model.__name__} not found")
+    return row
+
+
+STORE_FIELDS = (
+    "id", "name", "business_description", "default_country", "reply_language", "currency",
+    "duplicate_window_minutes", "timezone_name", "shopify_domain", "whatsapp_phone_number_id",
+    "confirmation_template", "template_language", "reminder_template", "reminder_hour",
+)
+
+
+@router.get("/stores/{store_id}")
+def get_store(store_id: int, session: Session = Depends(get_session)):
+    """All settings, but never a secret: only whether each one is set."""
+    store = _get_or_404(session, Store, store_id)
+    return {field: getattr(store, field) for field in STORE_FIELDS} | {
+        "has_shopify_secret": bool(store.shopify_webhook_secret),
+        "has_whatsapp_token": bool(store.whatsapp_access_token),
+        "has_agent_key": bool(store.agent_key_hash),
+    }
+
+
+@router.put("/stores/{store_id}")
+def update_store(store_id: int, data: StoreIn, session: Session = Depends(get_session)):
+    """Send the whole form. An empty webhook secret keeps the saved one."""
+    store = _get_or_404(session, Store, store_id)
+    values = data.model_dump() | {"default_country": data.default_country.upper()}
+    if values["shopify_webhook_secret"] is None:
+        del values["shopify_webhook_secret"]
+    for field, value in values.items():
+        setattr(store, field, value)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="This Shopify domain is already registered")
+    return {"id": store.id}
+
+
+@router.get("/orders/{order_id}")
+def get_order(order_id: int, session: Session = Depends(get_session)):
+    order = _get_or_404(session, Order, order_id)
+    customer = session.get(Customer, order.customer_id)
+    lines = order_lines(session, order)
+    fields = (
+        "id", "store_id", "status", "source", "external_id", "shipping_address", "needs_attention",
+        "bot_turns", "customer_note", "call_attempts", "duplicate_of", "stock_reserved",
+        "tracking_number", "expected_delivery_date", "reminder_sent_at", "created_at",
+    )
+    return {field: getattr(order, field) for field in fields} | {
+        "customer_name": customer.name, "phone": customer.phone, "items": lines,
+        "total": sum(l["quantity"] * l["unit_price"] for l in lines),
+    }
 
 @router.post("/stores/{store_id}/products", status_code=201)
 def add_product(store_id: int, data: ProductIn, session: Session = Depends(get_session)):

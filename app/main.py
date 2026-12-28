@@ -15,6 +15,8 @@ from app.services import secrets_box
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     secrets_box.check_ready()
+    if os.getenv("DEV_FAKE_WHATSAPP") == "1" and os.getenv("APP_ENV") != "dev":
+        raise RuntimeError("DEV_FAKE_WHATSAPP=1 is only allowed with APP_ENV=dev")
     Base.metadata.create_all(engine)
     task = None
     minutes = int(os.getenv("REMINDER_INTERVAL_MINUTES", "15"))  # 0 turns the loop off
@@ -34,8 +36,9 @@ origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_methods=["GET", "POST"],
-    allow_headers=["X-Admin-Key", "Content-Type"],
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["X-Admin-Key", "X-Agent-Key", "Content-Type"],
+    expose_headers=["Retry-After"],
 )
 app.include_router(shopify.router)
 app.include_router(admin.router)

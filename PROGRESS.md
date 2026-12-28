@@ -123,6 +123,11 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - A reply goes to the Confirming order before a Pending duplicate.
 - Shopify line without variant_id is rejected.
 
+## Frontend support endpoints (done)
+- GET/PUT /stores/{id} (no secrets returned), GET /orders/{id}.
+- CORS: PUT, X-Agent-Key, exposes Retry-After.
+- DEV_FAKE_WHATSAPP=1 (dev only; app refuses to start otherwise).
+
 ## Next
 - Module 12: analytics (confirm and return rate, by source and by day).
 - Then: risk score, the final recap file with a quiz test.
