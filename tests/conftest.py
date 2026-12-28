@@ -17,6 +17,11 @@ def _security_setup(monkeypatch):
     from app.services.rate_limit import admin_limiter, agent_limiter
     admin_limiter.reset()
     agent_limiter.reset()
+    monkeypatch.setenv("ALLOW_PAID_TEMPLATES", "1")
+    # Older tests were written before the 24h window: stores without templates count as "window open".
+    from app.services import outbox
+    monkeypatch.setattr(outbox, "window_open", lambda session, store, phone:
+                        store.confirmation_template is None and store.reminder_template is None)
 
 @pytest.fixture
 def session():

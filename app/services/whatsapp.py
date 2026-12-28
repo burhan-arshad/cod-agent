@@ -13,6 +13,8 @@ from app.services.confirmation import handle_reply, start_confirmation
 from app.services.llm import LLMClient
 from app.services.messaging import Messenger, MessengerError
 from app.services.messaging import dev_messenger
+from app.services import outbox
+from app.services.phone import normalize_phone
 
 logger = logging.getLogger(__name__)
 
@@ -133,9 +135,15 @@ def process_inbound(session: Session, message: InboundMessage, llm: LLMClient | 
     except IntegrityError:  # Meta sent the same message again
         session.rollback()
         return False
-
     try:
-        handle_reply(session, store, message.from_phone, message.text, messenger, llm)
+        phone = normalize_phone("+" + message.from_phone.lstrip("+"), store.default_country)
+        outbox.record(session, store.id, phone, "in", "")  # opens the 24h window
+        session.flush()
+    except ValueError:
+        pass
+    try:
+        handle_reply(session, store, message.from_phone, message.text,
+                     outbox.LoggingMessenger(messenger, session, store.id), llm)
     except MessengerError as e:
         # State changes stay; only the reply was lost. Never log the customer's text.
         logger.warning("Reply to message %s failed: %s", message.message_id, e)

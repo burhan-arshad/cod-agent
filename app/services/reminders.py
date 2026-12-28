@@ -8,6 +8,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.tables import Customer, Order, OrderItem, Store
+from app.services.outbox import deliver
+from app.services.templates import text
 from app.services import whatsapp as wa
 from app.services.confirmation import _clean_param
 from app.services.messaging import MessengerError
@@ -52,7 +54,9 @@ def _send_one(session: Session, store: Store, order: Order, messenger, now: date
     customer = session.get(Customer, order.customer_id)
     params = [_clean_param(customer.name), str(order.id), f"{store.currency} {_order_total(session, order)}"]
     try:
-        messenger.send_template(customer.phone, store.reminder_template, store.template_language, params)
+        status = deliver(session, store, order, messenger, text(store, "reminder", order_id=order.id, name=params[0],
+                         total=params[2]), store.reminder_template, params)
+        session.commit()
     except MessengerError as e:
         # Give the claim back, so the next run tries again (still the same day).
         session.execute(
@@ -62,7 +66,7 @@ def _send_one(session: Session, store: Store, order: Order, messenger, now: date
         session.commit()
         logger.warning("Reminder for order %s not sent: %s", order.id, e)
         return "failed"
-    return "sent"
+    return "skipped" if status == "manual" else "sent"
 
 
 def run_reminders(session: Session, now: datetime | None = None) -> ReminderResult:

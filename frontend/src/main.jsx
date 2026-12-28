@@ -15,6 +15,8 @@ import Catalog from "./pages/Catalog";
 import Overview from "./pages/Overview";
 import Settings from "./pages/Settings";
 import TestLab from "./pages/TestLab";
+import Checklist from "./pages/Checklist";
+import Manual from "./pages/Manual";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
     <BrowserRouter>
@@ -32,6 +34,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     <Route path="/overview" element={<Overview />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/testlab" element={<TestLab />} />
+                    <Route path="/checklist" element={<Checklist />} />
+                    <Route path="/manual" element={<Manual />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/stores" replace />} />
             </Routes>

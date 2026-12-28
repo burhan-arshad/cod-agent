@@ -11,6 +11,7 @@ from app.services.orders import transition
 from app.services.templates import text as t
 from app.services.understanding import safe_reply, understand
 from app.services.stock import InsufficientStock
+from app.services.outbox import deliver
 
 # Keywords for the rules. English and Roman Urdu are both recognised for every store.
 DIGIT_INTENT = {"1": "confirm", "2": "change", "3": "cancel"}
@@ -100,16 +101,10 @@ def build_template_params(session: Session, store: Store, order: Order) -> list[
 def start_confirmation(session: Session, order: Order, messenger: Messenger) -> None:
     transition(session, order, "Confirming", "bot", "confirmation message sent")  # may raise InvalidTransition
     store = session.get(Store, order.store_id)
-    customer = session.get(Customer, order.customer_id)
-    if store.confirmation_template:
-        # We write first, so WhatsApp only allows an approved template here.
-        messenger.send_template(
-            customer.phone, store.confirmation_template, store.template_language,
-            build_template_params(session, store, order),
-        )
-    else:
-        messenger.send_text(customer.phone, build_summary(session, store, order))
+    deliver(session, store, order, messenger, build_summary(session, store, order),
+            store.confirmation_template, build_template_params(session, store, order))
 
+    
 def _apply_intent(
     session: Session, store: Store, order: Order, intent: str, phone: str, messenger: Messenger, message: str
 ) -> Order:

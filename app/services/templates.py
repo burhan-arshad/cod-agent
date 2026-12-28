@@ -15,6 +15,7 @@ TEXTS = {
         "cancelled": "Order #{order_id} has been cancelled. Thank you.",
         "confirmed": "Thank you! Order #{order_id} is confirmed.",
         "question_footer": "Reply 1 to confirm or 3 to cancel.",
+        "reminder": "Hello {name}! Order #{order_id} ({total}) is due for delivery today.",
     },
     "roman_urdu": {
         "greeting": "Assalam o Alaikum {name}! Aap ka order #{order_id}:",
@@ -29,6 +30,7 @@ TEXTS = {
         "cancelled": "Order #{order_id} cancel kar diya gaya hai. Shukriya.",
         "confirmed": "Shukriya! Order #{order_id} confirm ho gaya hai.",
         "question_footer": "Confirm ke liye 1, cancel ke liye 3 likhein.",
+        "reminder": "{name}, aap ka order #{order_id} ({total}) aaj deliver hona hai.",
     },
 }
 

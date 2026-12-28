@@ -18,8 +18,8 @@ export default function Layout() {
         <div className="shell">
             <aside className="rail">
                 <Link className="brand" to="/stores">Pakka<b>.</b></Link>
-                {["Overview", "Orders", "Queue", "Catalog", "Stores", "Settings", "TestLab"].map((name) => (
-                    <NavLink key={name} className="nav" to={`/${name.toLowerCase()}`}>{{ Queue: "Call queue", TestLab: "Test lab" }[name] ?? name}</NavLink>
+                {["Overview", "Orders", "Queue","Manual", "Catalog", "Stores", "Settings", "TestLab", "Checklist"].map((name) => (
+                    <NavLink key={name} className="nav" to={`/${name.toLowerCase()}`}>{{ Queue: "Call queue", TestLab: "Test lab",Manual: "Manual send", Checklist: "Checklist" }[name] ?? name}</NavLink>
                 ))}
             </aside>
             <div>
@@ -31,7 +31,7 @@ export default function Layout() {
                     <button className="btn btn-sm btn-line" onClick={logout}>Log out</button>
                 </header>
                 <main className="page">
-                    {storeId || pathname.startsWith("/stores") || pathname === "/overview" || pathname.startsWith("/orders/")
+                    {storeId || pathname.startsWith("/stores") || pathname === "/overview" || pathname === "/checklist" || pathname.startsWith("/orders/")
                         ? <Outlet context={{ storeId }} key={storeId} />
                         : <div className="ticket">Create a store first.</div>}
                 </main>
