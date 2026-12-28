@@ -18,6 +18,9 @@ class FakeMessenger:
         self.sent: list[tuple[str, str]] = []
         self.templates: list[dict] = []
 
+    def send_buttons(self, phone: str, text: str, buttons: tuple[str, ...]) -> None:
+        self.send_text(phone, text)
+        
     def send_text(self, phone: str, text: str) -> None:
         self.sent.append((phone, text))
 

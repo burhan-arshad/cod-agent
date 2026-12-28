@@ -98,11 +98,14 @@ def build_template_params(session: Session, store: Store, order: Order) -> list[
     ]
 
 
-def start_confirmation(session: Session, order: Order, messenger: Messenger) -> None:
+def start_confirmation(session: Session, order: Order, messenger: Messenger) -> str:
     transition(session, order, "Confirming", "bot", "confirmation message sent")  # may raise InvalidTransition
     store = session.get(Store, order.store_id)
     deliver(session, store, order, messenger, build_summary(session, store, order),
             store.confirmation_template, build_template_params(session, store, order))
+    return deliver(session, store, order, messenger, build_summary(session, store, order),
+                   store.confirmation_template, build_template_params(session, store, order),
+                   buttons=("Confirm", "Cancel"))
 
     
 def _apply_intent(

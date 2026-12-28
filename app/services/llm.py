@@ -1,5 +1,6 @@
 import os
 from typing import Protocol
+import time
 
 import httpx
 
@@ -23,20 +24,27 @@ class OpenAICompatClient:
 
     def complete(self, system: str, user: str) -> str:
         try:
-            response = httpx.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": user},
-                    ],
-                    "temperature": 0,
-                    "max_tokens": 200,
-                },
-                timeout=self.timeout,
-            )
+            for attempt in range(3):
+                response = httpx.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json={
+                        "model": self.model,
+                        "messages": [
+                            {"role": "system", "content": system},
+                            {"role": "user", "content": user},
+                        ],
+                        "temperature": 0,
+                        "max_tokens": 200,
+                    },
+                    timeout=self.timeout,
+                )
+                if response.status_code != 429 or attempt == 2:
+                    break
+                wait = float(response.headers.get("retry-after", 2 ** attempt))
+                if wait > 5:  # do not keep the webhook waiting
+                    break
+                time.sleep(wait)
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"]
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
@@ -66,12 +74,6 @@ def llm_from_env() -> LLMClient | None:
                 "https://api.groq.com/openai/v1",
                 key,
                 os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
-            )
-        )
-    if (key := os.getenv("GEMINI_API_KEY")) and (model := os.getenv("GEMINI_MODEL")):
-        clients.append(
-            OpenAICompatClient(
-                "https://generativelanguage.googleapis.com/v1beta/openai", key, model
             )
         )
     return FallbackLLM(clients) if clients else None

@@ -1,6 +1,8 @@
 """Order workflow helpers used by the bot and by the human call queue."""
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
+import os
+from datetime import datetime, timedelta, timezone
 
 from app.models.tables import Customer, Order, OrderItem, Product, StatusHistory, Variant
 from app.services.status_machine import change_status
@@ -48,13 +50,16 @@ def order_lines(session: Session, order: Order) -> list[dict]:
 
 def call_queue(session: Session, store_id: int) -> list[Order]:
     """Orders a human must call: flagged by the bot, or suspicious (Pending). Oldest first."""
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=float(os.getenv("NO_REPLY_HOURS", "3")))
+    silent = select(StatusHistory.order_id).where(
+        StatusHistory.to_status == "Confirming", StatusHistory.created_at <= cutoff)
     return list(
         session.scalars(
             select(Order)
             .where(
                 Order.store_id == store_id,
                 Order.status.in_(["Confirming", "Pending"]),
-                or_(Order.needs_attention.is_(True), Order.status == "Pending"),
+                or_(Order.needs_attention.is_(True), Order.status == "Pending", Order.id.in_(silent)),
             )
             .order_by(Order.id)
         )

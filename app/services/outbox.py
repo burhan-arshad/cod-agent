@@ -25,11 +25,14 @@ def window_open(session: Session, store: Store, phone: str) -> bool:
 
 
 def deliver(session: Session, store: Store, order: Order, messenger, text: str,
-            template: str | None, params: list[str]) -> str:
+            template: str | None, params: list[str], buttons: tuple[str, ...] = ()) -> str:
     """Business-started message. Returns 'service', 'template' or 'manual' (seller sends it by hand)."""
     phone = session.get(Customer, order.customer_id).phone
     if window_open(session, store, phone):
-        messenger.send_text(phone, text)
+        if buttons:
+            messenger.send_buttons(phone, text, buttons)
+        else:
+            messenger.send_text(phone, text)
         status = "service"
     elif template and os.getenv("ALLOW_PAID_TEMPLATES") == "1":
         messenger.send_template(phone, template, store.template_language, params)

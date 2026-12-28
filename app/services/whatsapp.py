@@ -54,6 +54,15 @@ class WhatsAppMessenger:
             "text": {"preview_url": False, "body": text[:4096]},
         })
 
+    def send_buttons(self, phone: str, text: str, buttons: tuple[str, ...]) -> None:
+        if len(text) > 1024:  # WhatsApp limit for a button message
+            return self.send_text(phone, text)
+        self._post({
+            "messaging_product": "whatsapp", "to": phone.lstrip("+"), "type": "interactive",
+            "interactive": {"type": "button", "body": {"text": text}, "action": {"buttons": [
+                {"type": "reply", "reply": {"id": b.lower(), "title": b}} for b in buttons]}},
+        })
+
     def send_template(self, phone: str, name: str, language: str, params: list[str]) -> None:
         self._post({
             "messaging_product": "whatsapp", "to": phone.lstrip("+"), "type": "template",
@@ -154,9 +163,9 @@ def process_inbound(session: Session, message: InboundMessage, llm: LLMClient | 
 def try_start_confirmation(session: Session, order: Order, messenger: Messenger) -> bool:
     """Send the confirmation. If WhatsApp refuses, the order simply stays New (not lost)."""
     try:
-        start_confirmation(session, order, messenger)
+        status = start_confirmation(session, order, messenger)
         session.commit()
-        return True
+        return status != "manual"
     except MessengerError as e:
         session.rollback()
         logger.warning("Confirmation for order %s not sent: %s", order.id, e)
