@@ -132,6 +132,10 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - React + Vite + Router + Bootstrap: login, store list, create and edit store.
 - Admin key in sessionStorage; 401 and 429 shown clearly.
 
+## Frontend complete (done)
+- Pages: overview, orders, order detail, call queue, catalog, stores, settings, test lab.
+- CORS allows the signature headers used by the test lab.
+
 ## Next
 - Module 12: analytics (confirm and return rate, by source and by day).
 - Then: risk score, the final recap file with a quiz test.

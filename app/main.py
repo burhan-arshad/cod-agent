@@ -37,7 +37,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_methods=["GET", "POST", "PUT"],
-    allow_headers=["X-Admin-Key", "X-Agent-Key", "Content-Type"],
+    allow_headers=["X-Admin-Key", "X-Agent-Key", "Content-Type",
+                   "X-Shopify-Hmac-Sha256", "X-Shopify-Shop-Domain", "X-Hub-Signature-256"],  # Test lab
     expose_headers=["Retry-After"],
 )
 app.include_router(shopify.router)

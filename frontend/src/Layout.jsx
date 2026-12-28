@@ -1,4 +1,3 @@
-import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "./auth";
 import ThemeToggle from "./ThemeToggle";
 import { useEffect, useState } from "react";
@@ -19,8 +18,8 @@ export default function Layout() {
         <div className="shell">
             <aside className="rail">
                 <Link className="brand" to="/stores">Pakka<b>.</b></Link>
-                {["Orders", "Queue", "Catalog", "Stores"].map((name) => (
-                    <NavLink key={name} className="nav" to={`/${name.toLowerCase()}`}>{name === "Queue" ? "Call queue" : name}</NavLink>
+                {["Overview", "Orders", "Queue", "Catalog", "Stores", "Settings", "TestLab"].map((name) => (
+                    <NavLink key={name} className="nav" to={`/${name.toLowerCase()}`}>{{ Queue: "Call queue", TestLab: "Test lab" }[name] ?? name}</NavLink>
                 ))}
             </aside>
             <div>
@@ -32,7 +31,7 @@ export default function Layout() {
                     <button className="btn btn-sm btn-line" onClick={logout}>Log out</button>
                 </header>
                 <main className="page">
-                    {storeId || pathname.startsWith("/stores") || pathname.startsWith("/orders/")
+                    {storeId || pathname.startsWith("/stores") || pathname === "/overview" || pathname.startsWith("/orders/")
                         ? <Outlet context={{ storeId }} key={storeId} />
                         : <div className="ticket">Create a store first.</div>}
                 </main>

@@ -54,3 +54,9 @@ def test_app_refuses_to_start_with_fake_whatsapp_outside_dev(monkeypatch):
     with pytest.raises(RuntimeError, match="DEV_FAKE_WHATSAPP"):
         with TestClient(app):
             pass
+
+def test_cors_allows_test_lab_signature_headers(client):
+    r = client.options("/webhooks/shopify/orders", headers={
+        "Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "X-Shopify-Hmac-Sha256, X-Shopify-Shop-Domain, X-Hub-Signature-256"})
+    assert r.status_code == 200
