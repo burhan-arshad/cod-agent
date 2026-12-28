@@ -7,13 +7,13 @@ export async function request(auth, path, { method = "GET", body } = {}) {
       body: body && JSON.stringify(body),
     });
   } catch {
-    throw new Error("Backend tak nahi pohanch sake. Server aur URL check karo.");
+    throw new Error("Cannot reach the server. Check that it is running and the URL is correct.");
   }
   const data = await res.json().catch(() => null);
   if (res.ok) return data;
   let message = data?.detail ?? `HTTP ${res.status}`;
   if (Array.isArray(message)) message = message.map((e) => `${e.loc.at(-1)}: ${e.msg}`).join(", ");
-  if (res.status === 429) message += ` (${res.headers.get("Retry-After")} seconds baad)`;
+  if (res.status === 429) message += ` (retry in ${res.headers.get("Retry-After")} seconds)`
   const error = new Error(`${res.status}: ${message}`);
   error.status = res.status;
   throw error;

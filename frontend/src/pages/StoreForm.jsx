@@ -54,7 +54,7 @@ export default function StoreForm() {
 
   if (loading) return error ? <div className="alert alert-danger">{error}</div> : <p>Loading...</p>;
   return (
-    <form className="card card-body" onSubmit={submit}>
+    <form className="ticket" onSubmit={submit}>
       <h1 className="h4">{id ? `Store #${id}` : "New store"}</h1>
       <div className="row g-3">
         {FIELDS.map(([name, label, props]) => (
@@ -62,7 +62,7 @@ export default function StoreForm() {
             <label className="form-label" htmlFor={name}>{label}</label>
             <input id={name} name={name} className="form-control" value={form[name]} onChange={change} {...props} />
             {name === "shopify_webhook_secret" && hasSecret && (
-              <div className="form-text">Saved hai. Khali chhoro to wahi rahega.</div>
+              <div className="form-text">Already saved. Leave empty to keep it.</div>
             )}
           </div>
         ))}
@@ -75,7 +75,7 @@ export default function StoreForm() {
         </div>
       </div>
       {error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}
-      <button className="btn btn-success mt-3 align-self-start">Save store</button>
+      <button className="btn btn-ink mt-3">Save store</button>
     </form>
   );
 }
