@@ -18,30 +18,35 @@ CANCEL_WORDS = {"cancel", "cancelled"}
 NEGATION_WORDS = {"nahi", "nahin", "nai", "no", "na"}
 CHANGE_WORDS = {"change", "badlo", "address", "size"}
 CONFIRM_WORDS = {"confirm", "confirmed", "haan", "han", "yes", "ji", "ok", "okay"}
-FILLER_WORDS = {"bhai", "bilkul", "please", "plz"}
+FILLER_WORDS = {
+    "bhai", "bilkul", "please", "plz", "sir", "g", "hai", "kar", "karo", "karein", "karen",
+    "kardo", "kardein", "do", "dein", "de", "order", "mera", "my", "it", "the", "this", "isko", "ye", "yeh",
+}
 
 MIN_CONFIDENCE = 0.8
 MAX_BOT_TURNS = 3
 
 
 def parse_intent(message: str) -> str | None:
+    """Rules decide only when the message is unambiguous. Anything else returns None (LLM)."""
     words = re.findall(r"\w+", message.lower())
     if len(words) == 1 and words[0] in DIGIT_INTENT:
         return DIGIT_INTENT[words[0]]
+    if "?" in message or "\u061f" in message:
+        return None  # a question is never a confirm or cancel
     found = set(words)
+    negated = bool(found & NEGATION_WORDS)
     if found & CANCEL_WORDS:
-        return "cancel"
-    if found & NEGATION_WORDS:
-        # A short pure refusal ("nahi", "ji nahi", "nahi confirm nahi") is a cancel.
-        # A longer sentence ("pata nahi yaar...") is unclear: leave it to the LLM.
-        known = NEGATION_WORDS | CONFIRM_WORDS | CHANGE_WORDS | FILLER_WORDS
-        return "cancel" if found <= known else None
+        # "cancel nahi karna", "cancel mat karna" must not cancel.
+        return "cancel" if found <= CANCEL_WORDS | FILLER_WORDS else None
+    if negated:
+        # Only a short pure refusal ("nahi", "ji nahi", "nahi confirm nahi") is a cancel.
+        return "cancel" if found <= NEGATION_WORDS | CONFIRM_WORDS | FILLER_WORDS else None
     if found & CHANGE_WORDS:
         return "change"
-    if found & CONFIRM_WORDS:
+    if found & CONFIRM_WORDS and found <= CONFIRM_WORDS | FILLER_WORDS:
         return "confirm"
     return None
-
 
 def _order_rows(session: Session, order: Order):
     return session.execute(
@@ -185,7 +190,7 @@ def handle_reply(
             Order.customer_id == customer.id,
             Order.status.in_(["Confirming", "Pending"]),
         )
-        .order_by(Order.id.desc())
+        .order_by((Order.status == "Confirming").desc(), Order.id.desc())
     )
     if order is None:
         return None

@@ -116,6 +116,13 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - `scripts/check_secrets.py` (also as a pre-commit hook) finds API keys, tokens and .env/.db files.
 - Known limits: limiter is in memory (per process), key and database on one server, one shared admin key.
 
+
+## Fixes before frontend (done)
+- Duplicate column lines had overridden EncryptedString: secrets were saved as plaintext. Removed.
+- Rules confirm/cancel only unambiguous messages; questions and "cancel nahi" go to the LLM.
+- A reply goes to the Confirming order before a Pending duplicate.
+- Shopify line without variant_id is rejected.
+
 ## Next
 - Module 12: analytics (confirm and return rate, by source and by day).
 - Then: risk score, the final recap file with a quiz test.

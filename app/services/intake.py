@@ -98,6 +98,8 @@ def intake_shopify_order(session: Session, store: Store, payload: dict) -> tuple
 
     lines = []
     for line in payload.get("line_items", []):
+        if line.get("variant_id") is None:  # "== None" would match variants without a Shopify id
+            raise ValueError("Line item has no variant_id")
         # A store can only use its own variants (tenant isolation).
         variant = session.scalar(
             select(Variant)

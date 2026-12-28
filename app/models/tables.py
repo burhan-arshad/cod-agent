@@ -34,7 +34,6 @@ class Store(Base):
     duplicate_window_minutes: Mapped[int] = mapped_column(default=30)
     whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
     whatsapp_access_token: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
-    whatsapp_access_token: Mapped[str | None] = mapped_column(String(500), nullable=True)
     confirmation_template: Mapped[str | None] = mapped_column(String(100), nullable=True)
     template_language: Mapped[str] = mapped_column(String(10), default="en")
     timezone_name: Mapped[str] = mapped_column(String(50), default="UTC")  # e.g. Asia/Karachi
@@ -43,7 +42,6 @@ class Store(Base):
     agent_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     shopify_webhook_secret: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
-    shopify_webhook_secret: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class Customer(Base):
