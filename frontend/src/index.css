@@ -34,3 +34,4 @@ a.ticket:hover, a.ticket:focus-visible { transform: translate(-3px, -3px); box-s
   .top, .page { padding-left: 1rem; padding-right: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.rail { flex-wrap: wrap; }

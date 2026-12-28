@@ -8,19 +8,27 @@ import Layout from "./Layout";
 import Login from "./pages/Login";
 import Stores from "./pages/Stores";
 import StoreForm from "./pages/StoreForm";
+import Orders from "./pages/Orders";
+import OrderDetail from "./pages/OrderDetail";
+import Queue from "./pages/Queue";
+import Catalog from "./pages/Catalog";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <BrowserRouter>
-    <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route element={<Layout />}>
-          <Route path="/stores" element={<Stores />} />
-          <Route path="/stores/new" element={<StoreForm />} />
-          <Route path="/stores/:id" element={<StoreForm />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/stores" replace />} />
-      </Routes>
-    </AuthProvider>
-  </BrowserRouter>
+    <BrowserRouter>
+        <AuthProvider>
+            <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route element={<Layout />}>
+                    <Route path="/stores" element={<Stores />} />
+                    <Route path="/stores/new" element={<StoreForm />} />
+                    <Route path="/stores/:id" element={<StoreForm />} />
+                    <Route path="/orders" element={<Orders />} />
+                    <Route path="/orders/:id" element={<OrderDetail />} />
+                    <Route path="/queue" element={<Queue />} />
+                    <Route path="/catalog" element={<Catalog />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/stores" replace />} />
+            </Routes>
+        </AuthProvider>
+    </BrowserRouter>
 );
