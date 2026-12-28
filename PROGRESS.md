@@ -128,6 +128,10 @@ Shopify/WooCommerce aur WhatsApp ke orders ek jagah, COD confirmation (chat + ca
 - CORS: PUT, X-Agent-Key, exposes Retry-After.
 - DEV_FAKE_WHATSAPP=1 (dev only; app refuses to start otherwise).
 
+## Frontend part 1 (done)
+- React + Vite + Router + Bootstrap: login, store list, create and edit store.
+- Admin key in sessionStorage; 401 and 429 shown clearly.
+
 ## Next
 - Module 12: analytics (confirm and return rate, by source and by day).
 - Then: risk score, the final recap file with a quiz test.
