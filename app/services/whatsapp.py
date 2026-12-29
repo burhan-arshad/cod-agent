@@ -15,6 +15,8 @@ from app.services.messaging import Messenger, MessengerError
 from app.services.messaging import dev_messenger
 from app.services import outbox
 from app.services.phone import normalize_phone
+from app.services.speech import voice_to_text
+from app.services.templates import text as template_text
 from app.services.chat_order import handle_incoming
 
 logger = logging.getLogger(__name__)
@@ -95,6 +97,7 @@ class InboundMessage:
     from_phone: str
     message_id: str
     text: str
+    audio_id: str = ""
 
 
 def _message_text(message: dict) -> str:
@@ -126,7 +129,8 @@ def extract_messages(payload: dict) -> list[InboundMessage]:
                 message_id, sender = message.get("id"), message.get("from")
                 if phone_number_id and message_id and sender:
                     result.append(InboundMessage(phone_number_id, str(sender), str(message_id),
-                                                 _message_text(message)))
+                                                 _message_text(message),
+                                                 str((message.get("audio") or {}).get("id") or "")))
     return result
 
 
@@ -151,8 +155,16 @@ def process_inbound(session: Session, message: InboundMessage, llm: LLMClient | 
         session.flush()
     except ValueError:
         pass
+    body = message.text
     try:
-        handle_incoming(session, store, message.from_phone, message.text, messenger, llm)
+        if message.audio_id:
+            body = voice_to_text(store.whatsapp_access_token, message.audio_id)
+            if body is None:
+                outbox.LoggingMessenger(messenger, session, store.id).send_text(
+                    message.from_phone, template_text(store, "voice_failed"))
+                session.commit()
+                return True
+        handle_incoming(session, store, message.from_phone, body, messenger, llm)
     except MessengerError as e:
         # State changes stay; only the reply was lost. Never log the customer's text.
         logger.warning("Reply to message %s failed: %s", message.message_id, e)

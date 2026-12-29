@@ -66,6 +66,7 @@ Return ONLY a JSON object:
 {"is_order": true if the customer wants to buy or is answering our question about their order,
  "name": string or null, "city": string or null, "address": string or null (street part),
  "variant_id": number from the catalog or null, "quantity": number or null}
+ Write name, city and address in Latin letters, even if the message is in Urdu script.
 """
 
 

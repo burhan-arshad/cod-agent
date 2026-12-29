@@ -22,6 +22,7 @@ TEXTS = {
         "ask_address": "Your full address (house, street, area)?",
         "will_call": "We have your order. Our team will call you to check it.",
         "draft_handoff": "Our team will contact you to finish your order.",
+        "voice_failed": "Sorry, we could not hear your voice note. Please type it.",
     },
     "roman_urdu": {
         "greeting": "Assalam o Alaikum {name}! Aap ka order #{order_id}:",
@@ -43,6 +44,7 @@ TEXTS = {
         "ask_address": "Apna poora address bhejein (ghar, gali, area)?",
         "will_call": "Aap ka order mil gaya. Hamari team call kar ke check karegi.",
         "draft_handoff": "Order mukammal karne ke liye hamari team aap se rabta karegi.",
+        "voice_failed": "Voice note samajh nahi aaya. Meharbani kar ke likh kar bhejein.",
     },
 }
 
