@@ -10,6 +10,7 @@ from app.db import Base, engine
 from app.services.scheduler import reminder_loop
 from app.routes import admin, agent, dev, shopify, whatsapp, messages
 from app.services import secrets_box
+from app.services.migrate import add_missing_columns
 
 
 @asynccontextmanager
@@ -18,6 +19,7 @@ async def lifespan(_: FastAPI):
     if os.getenv("DEV_FAKE_WHATSAPP") == "1" and os.getenv("APP_ENV") != "dev":
         raise RuntimeError("DEV_FAKE_WHATSAPP=1 is only allowed with APP_ENV=dev")
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
     task = None
     minutes = int(os.getenv("REMINDER_INTERVAL_MINUTES", "15"))  # 0 turns the loop off
     if minutes > 0:

@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 const EMPTY = {
   name: "", business_description: "an online store", default_country: "PK", reply_language: "roman_urdu",
   currency: "PKR", timezone_name: "Asia/Karachi", duplicate_window_minutes: 30,
-  shopify_domain: "", shopify_webhook_secret: "",
+  shopify_domain: "", shopify_webhook_secret: "", delivery_charge: 0,
 };
 const FIELDS = [
   ["name", "Store name", { required: true, maxLength: 100 }],
@@ -14,6 +14,7 @@ const FIELDS = [
   ["currency", "Currency", { required: true, minLength: 3, maxLength: 5 }],
   ["timezone_name", "Timezone", { required: true }],
   ["duplicate_window_minutes", "Duplicate window (minutes)", { type: "number", min: 1, max: 1440, required: true }],
+  ["delivery_charge", "Delivery charge (WhatsApp orders)", { type: "number", min: 0, required: true }],
   ["shopify_domain", "Shopify domain", { placeholder: "demo.myshopify.com", maxLength: 100 }],
   ["shopify_webhook_secret", "Shopify webhook secret", { type: "password", maxLength: 100 }],
 ];
@@ -31,7 +32,7 @@ export default function StoreForm() {
     if (!id) return;
     api(`/stores/${id}`)
       .then((s) => {
-        const values = Object.fromEntries(Object.keys(EMPTY).map((k) => [k, s[k] ?? ""]));
+        const values = Object.fromEntries(Object.keys(EMPTY).map((k) => [k, s[k] ?? EMPTY[k]]));
         setForm(values);
         setHasSecret(s.has_shopify_secret);
         setLoading(false);

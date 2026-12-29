@@ -47,6 +47,11 @@ def order_lines(session: Session, order: Order) -> list[dict]:
         for name, label, qty, price in rows
     ]
 
+def order_total(session: Session, order: Order) -> int:
+    """The COD amount. Old rows without one fall back to the sum of the items."""
+    if order.cod_amount is not None:
+        return order.cod_amount
+    return sum(line["quantity"] * line["unit_price"] for line in order_lines(session, order))
 
 def call_queue(session: Session, store_id: int) -> list[Order]:
     """Orders a human must call: flagged by the bot, or suspicious (Pending). Oldest first."""

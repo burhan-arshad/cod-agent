@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.tables import Customer, Order, OrderItem, Product, Store, Variant
 from app.services.duplicates import flag_if_duplicate
 from app.services.phone import normalize_phone
+from app.services.orders import transition
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ def _existing(session: Session, store: Store, source: str, external_id: str) -> 
 
 def create_order(
     session: Session, store: Store, *, source: str, external_id: str, customer_name: str,
-    raw_phone: str | None, address: str, lines: list[OrderLine],
+    raw_phone: str | None, address: str, lines: list[OrderLine],    city: str | None = None, cod_amount: int | None = None, address_problem: str | None = None,
 ) -> tuple[Order, bool]:
     """The one place where an order is created, whatever its source. Safe to call twice."""
     existing = _existing(session, store, source, external_id)
@@ -60,6 +61,9 @@ def create_order(
         source=source,
         external_id=external_id,
         shipping_address=address,
+        city=city,
+        cod_amount=cod_amount if cod_amount is not None
+        else sum(line.quantity * line.unit_price for line in lines) + (store.delivery_charge or 0),
     )
     session.add(order)
     session.flush()
@@ -74,6 +78,11 @@ def create_order(
         )
     session.flush()
     flag_if_duplicate(session, store, order)
+    if address_problem is None and len(address.strip()) < 10:
+        address_problem = "address is too short"
+    if address_problem and order.status == "New":
+        order.needs_attention = True
+        transition(session, order, "Pending", "system", address_problem)  # no auto confirmation
     return order, True
 
 
@@ -111,8 +120,12 @@ def intake_shopify_order(session: Session, store: Store, payload: dict) -> tuple
         lines.append(OrderLine(variant.id, line["quantity"], int(Decimal(line["price"]))))
 
     shipping = payload.get("shipping_address") or {}
+    # Shopify's amount already includes delivery and discounts.
+    due = payload.get("total_outstanding") or payload.get("total_price")
+    city = (shipping.get("city") or "").strip()[:60] or None
     return create_order(
-        session, store, source="shopify", external_id=external_id,
+        session, store, city=city, cod_amount=int(Decimal(due)) if due is not None else None,
+        address_problem=None if city else "city is missing", source="shopify", external_id=external_id,
         customer_name=shipping.get("name") or "Customer", raw_phone=_pick_phone(payload),
         address=_build_address(shipping), lines=lines,
     )
@@ -121,7 +134,7 @@ def intake_shopify_order(session: Session, store: Store, payload: dict) -> tuple
 # ---------- WhatsApp agent
 def import_agent_order(
     session: Session, store: Store, *, external_id: str, customer_name: str, phone: str,
-    address: str, items: list[tuple[int, int]],
+    address: str, items: list[tuple[int, int]],city: str | None = None
 ) -> tuple[Order, bool]:
     """Save an order collected by the WhatsApp agent. Items are (our variant id, quantity)."""
     existing = _existing(session, store, "whatsapp", external_id)
@@ -144,5 +157,5 @@ def import_agent_order(
 
     return create_order(
         session, store, source="whatsapp", external_id=external_id, customer_name=customer_name,
-        raw_phone=phone, address=address, lines=lines,
+        raw_phone=phone, address=address, lines=lines,city=city
     )

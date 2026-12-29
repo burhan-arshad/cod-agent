@@ -42,6 +42,7 @@ class ImportOrderIn(BaseModel):
     phone: str = Field(min_length=3, max_length=30)
     address: str = Field(min_length=5, max_length=255)
     items: list[ImportItem] = Field(min_length=1, max_length=30)
+    city: str | None = Field(default=None, max_length=60)
 
 
 @router.get("/catalog")
@@ -65,7 +66,7 @@ def import_order(data: ImportOrderIn, store: Store = Depends(store_from_agent_ke
     try:
         order, created = import_agent_order(
             session, store, external_id=data.external_id, customer_name=data.customer_name.strip(),
-            phone=data.phone, address=data.address.strip(),
+            phone=data.phone, address=data.address.strip(), city=data.city,
             items=[(item.variant_id, item.quantity) for item in data.items],
         )
     except ValueError as e:

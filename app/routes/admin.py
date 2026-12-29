@@ -26,6 +26,7 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from app.services.reminders import run_reminders, validate_timezone
 from app.services.agent_keys import hash_agent_key, new_agent_key
+from app.services.orders import order_total
 
 def require_admin(request: Request, x_admin_key: str = Header(default="")):
     ip = client_ip(request)
@@ -53,6 +54,7 @@ class StoreIn(BaseModel):
     timezone_name: str = "UTC"
     shopify_domain: str | None = Field(default=None, max_length=100)
     shopify_webhook_secret: str | None = Field(default=None, max_length=100)
+    delivery_charge: int = Field(default=0, ge=0, le=100000)
 
     @field_validator("timezone_name")
     @classmethod
@@ -146,7 +148,7 @@ def _get_or_404(session: Session, model, row_id: int):
 STORE_FIELDS = (
     "id", "name", "business_description", "default_country", "reply_language", "currency",
     "duplicate_window_minutes", "timezone_name", "shopify_domain", "whatsapp_phone_number_id",
-    "confirmation_template", "template_language", "reminder_template", "reminder_hour",
+    "confirmation_template", "template_language", "reminder_template", "reminder_hour","delivery_charge"
 )
 
 
@@ -186,11 +188,11 @@ def get_order(order_id: int, session: Session = Depends(get_session)):
     fields = (
         "id", "store_id", "status", "source", "external_id", "shipping_address", "needs_attention",
         "bot_turns", "customer_note", "call_attempts", "duplicate_of", "stock_reserved",
-        "tracking_number", "expected_delivery_date", "reminder_sent_at", "created_at",
+        "tracking_number", "expected_delivery_date", "reminder_sent_at", "created_at","city"
     )
     return {field: getattr(order, field) for field in fields} | {
         "customer_name": customer.name, "phone": customer.phone, "items": lines,
-        "total": sum(l["quantity"] * l["unit_price"] for l in lines),
+        "total": order_total(session, order),
     }
 
 @router.post("/stores/{store_id}/products", status_code=201)
@@ -304,7 +306,7 @@ def list_orders(
             "status": order.status,
             "customer_name": name,
             "phone": phone,
-            "total": int(amount),
+            "total": int(amount if order.cod_amount is None else order.cod_amount),
             "source": order.source,
             "needs_attention": order.needs_attention,
             "duplicate_of": order.duplicate_of,

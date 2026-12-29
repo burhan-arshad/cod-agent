@@ -42,6 +42,7 @@ class Store(Base):
     agent_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     shopify_webhook_secret: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    delivery_charge: Mapped[int | None] = mapped_column(nullable=True)  # added to WhatsApp orders
 
 
 class Customer(Base):
@@ -83,6 +84,8 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(20), default="New")
     source: Mapped[str] = mapped_column(String(20))  # shopify / whatsapp
     shipping_address: Mapped[str] = mapped_column(String(255))
+    city: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    cod_amount: Mapped[int | None] = mapped_column(nullable=True)  # what the courier must collect
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

@@ -22,13 +22,14 @@ export default function OrderDetail() {
       <h1>Order #{o.id} <span className="stamp fs-6">{o.status}</span></h1>
       <div className="ticket mb-3">
         <strong>{o.customer_name}</strong> {o.phone}
-        <div>{o.shipping_address}</div>
+        <div>{o.shipping_address}{o.city && ` (${o.city})`}</div>
         <hr />
         <Items items={o.items} />
         <div className="fw-bold">Total: {o.total}</div>
         {o.duplicate_of && <div>Possible duplicate of order #{o.duplicate_of}</div>}
         {o.customer_note && <div>Note: {o.customer_note}</div>}
         {o.tracking_number && <div>Tracking: {o.tracking_number}</div>}
+        
       </div>
       {order.error && <div className="alert alert-danger">{order.error}</div>}
       <div className="d-flex flex-wrap gap-2 mb-2">

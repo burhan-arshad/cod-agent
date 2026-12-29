@@ -12,6 +12,7 @@ from app.services.templates import text as t
 from app.services.understanding import safe_reply, understand
 from app.services.stock import InsufficientStock
 from app.services.outbox import deliver
+from app.services.orders import order_total
 
 # Keywords for the rules. English and Roman Urdu are both recognised for every store.
 DIGIT_INTENT = {"1": "confirm", "2": "change", "3": "cancel"}

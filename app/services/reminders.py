@@ -13,6 +13,7 @@ from app.services.templates import text
 from app.services import whatsapp as wa
 from app.services.confirmation import _clean_param
 from app.services.messaging import MessengerError
+from app.services.orders import order_total
 
 logger = logging.getLogger(__name__)
 
