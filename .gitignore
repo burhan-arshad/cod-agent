@@ -6,3 +6,4 @@ __pycache__/
 .pytest_cache/
 pack.py
 project_context.txt
+backups/

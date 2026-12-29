@@ -28,7 +28,7 @@ def deliver(session: Session, store: Store, order: Order, messenger, text: str,
             template: str | None, params: list[str], buttons: tuple[str, ...] = ()) -> str:
     """Business-started message. Returns 'service', 'template' or 'manual' (seller sends it by hand)."""
     phone = session.get(Customer, order.customer_id).phone
-    if window_open(session, store, phone):
+    if messenger and window_open(session, store, phone):
         if buttons:
             messenger.send_buttons(phone, text, buttons)
         else:

@@ -12,6 +12,7 @@ from app.services.outbox import LoggingMessenger
 from app.services.phone import normalize_phone
 from app.services.templates import text
 from app.services.understanding import extract_order
+from app.services.tracking import answer_status
 
 REQUIRED = ("variant_id", "name", "city", "address")  # asked in this order
 MAX_TURNS = 6
@@ -20,6 +21,12 @@ MAX_TURNS = 6
 def handle_incoming(session: Session, store: Store, phone: str, message: str, messenger, llm=None) -> Order | None:
     """An open order gets the reply bot; otherwise the message may be a new order."""
     replies = LoggingMessenger(messenger, session, store.id)
+    try:
+        asked = answer_status(session, store, normalize_phone(phone, store.default_country), message, replies)
+    except ValueError:
+        asked = None
+    if asked is not None:
+        return asked
     order = handle_reply(session, store, phone, message, replies, llm)
     if order is not None or llm is None or not message.strip():
         return order

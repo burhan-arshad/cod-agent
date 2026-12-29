@@ -168,3 +168,18 @@ class ChatDraft(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+
+class Shipment(Base):
+    """One courier booking per order. state: booking, booked, failed, unknown."""
+
+    __tablename__ = "shipments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)  # never two bookings
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
+    state: Mapped[str] = mapped_column(String(10))
+    error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    last_status: Mapped[str | None] = mapped_column(String(20), nullable=True)  # from the courier

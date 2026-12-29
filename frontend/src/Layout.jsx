@@ -18,7 +18,7 @@ export default function Layout() {
         <div className="shell">
             <aside className="rail">
                 <Link className="brand" to="/stores">Pakka<b>.</b></Link>
-                {["Overview", "Orders", "Queue","Manual", "Catalog", "Stores", "Settings", "TestLab", "Checklist"].map((name) => (
+                {["Overview", "Orders", "Queue","Manual","Dispatch", "Catalog", "Stores", "Settings", "TestLab", "Checklist"].map((name) => (
                     <NavLink key={name} className="nav" to={`/${name.toLowerCase()}`}>{{ Queue: "Call queue", TestLab: "Test lab",Manual: "Manual send", Checklist: "Checklist" }[name] ?? name}</NavLink>
                 ))}
             </aside>

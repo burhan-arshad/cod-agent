@@ -6,6 +6,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.db import SessionLocal
 from app.services.reminders import run_reminders
+from app.services.courier import get_courier
+from app.models.tables import Store
+from app.services.tracking import poll_store 
+from app.services.whatsapp import messenger_for_store
+from sqlalchemy import select
+
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +19,10 @@ logger = logging.getLogger(__name__)
 def run_reminder_job() -> None:
     with SessionLocal() as session:
         result = run_reminders(session)
+        courier = get_courier()
+        if courier:
+            for store in session.scalars(select(Store)).all():
+                poll_store(session, store.id, courier, messenger_for_store(store))
     if result.sent or result.failed:
         logger.info("Reminders: %s sent, %s failed", result.sent, result.failed)
 
