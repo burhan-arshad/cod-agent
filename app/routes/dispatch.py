@@ -11,6 +11,7 @@ from app.models.tables import Store
 from app.services.tracking import poll_store 
 from app.services.whatsapp import messenger_for_store
 from pydantic import BaseModel, Field
+from app.services.orders import order_lines, order_total
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -67,3 +68,32 @@ def booking_not_found(order_id: int, session: Session = Depends(get_session)):
     shipment.state = "failed"
     session.commit()
     return {"order_id": order_id}
+
+
+def _to_ship(session: Session, store_id: int) -> list[Order]:
+    return list(session.scalars(
+        select(Order).where(Order.store_id == store_id, Order.status == "Dispatched").order_by(Order.id)))
+
+
+@router.get("/stores/{store_id}/loadsheet")
+def loadsheet(store_id: int, session: Session = Depends(get_session)):
+    rows = []
+    for order in _to_ship(session, store_id):
+        customer = session.get(Customer, order.customer_id)
+        rows.append({"order_id": order.id, "tracking": order.tracking_number, "name": customer.name,
+                     "phone": customer.phone, "address": order.shipping_address, "city": order.city,
+                     "cod": order_total(session, order), "items": order_lines(session, order)})
+    return rows
+
+
+@router.get("/stores/{store_id}/airway-bills")
+def airway_bills(store_id: int, session: Session = Depends(get_session)):
+    courier = get_courier(session.get(Store, store_id))
+    if not hasattr(courier, "airway_bill"):
+        raise HTTPException(status_code=503, detail="Airway bills need a PostEx token (the mock has none)")
+    trackings = [o.tracking_number for o in _to_ship(session, store_id)
+                 if o.tracking_number and not o.tracking_number.startswith("MOCK-")]
+    pdf = courier.airway_bill(trackings) if trackings else None
+    if pdf is None:
+        raise HTTPException(status_code=502, detail="No airway bill PDF. Print it from the PostEx portal.")
+    return Response(pdf, media_type="application/pdf")

@@ -35,3 +35,12 @@ a.ticket:hover, a.ticket:focus-visible { transform: translate(-3px, -3px); box-s
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .rail { flex-wrap: wrap; }
+
+
+.slip { break-inside: avoid; }
+@media print {
+  .rail, .top, .no-print { display: none !important; }
+  .shell { display: block; }
+  :root, [data-bs-theme="dark"] { --paper: #fff; --card: #fff; --ink: #000; --muted: #333; }
+  .table { --bs-table-color: #000; --bs-table-bg: #fff; }
+}

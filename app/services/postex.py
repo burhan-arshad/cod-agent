@@ -56,3 +56,14 @@ class PostExCourier:
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             return None
         return STATUSES.get(str(raw).strip().lower())
+
+
+    def airway_bill(self, trackings: list[str]) -> bytes | None:
+        """PostEx's PDF label. The least certain endpoint of the unofficial sources."""
+        try:
+            response = self.client.get(f"{BASE}/v1/get-invoice", headers=self.headers,
+                                       params={"trackingNumbers": ",".join(trackings)})
+            response.raise_for_status()
+        except httpx.HTTPError:
+            return None
+        return response.content if response.content.startswith(b"%PDF") else None
