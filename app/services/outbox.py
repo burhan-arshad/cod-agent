@@ -53,6 +53,10 @@ class LoggingMessenger:
         self.inner.send_text(phone, text)
         record(self.session, self.store_id, phone, "service", text)
 
+    def send_buttons(self, phone: str, text: str, buttons: tuple[str, ...]) -> None:
+        self.inner.send_buttons(phone, text, buttons)
+        record(self.session, self.store_id, phone, "service", text)
+
 
 def service_count_this_month(session: Session, store_id: int) -> int:
     start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)

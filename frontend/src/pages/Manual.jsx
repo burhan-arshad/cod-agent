@@ -13,6 +13,13 @@ export default function Manual() {
         {data.service_this_month} of {data.limit} free service messages used this month.
       </p>
       {error && <div className="alert alert-danger">{error}</div>}
+      {data.chats.map((c) => (
+        <div className="ticket mb-3" key={c.id}>
+          <div className="mono">Chat needs you · {c.phone}</div>
+          <p>{c.details}</p>
+          <button className="btn btn-line" onClick={() => run(`/chats/${c.id}/done`)}>Done</button>
+        </div>
+      ))}
       {data.items.length === 0 && <div className="ticket">Nothing to send by hand.</div>}
       {data.items.map((m) => (
         <div className="ticket mb-3" key={m.id}>

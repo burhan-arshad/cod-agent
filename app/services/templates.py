@@ -16,6 +16,12 @@ TEXTS = {
         "confirmed": "Thank you! Order #{order_id} is confirmed.",
         "question_footer": "Reply 1 to confirm or 3 to cancel.",
         "reminder": "Hello {name}! Order #{order_id} ({total}) is due for delivery today.",
+        "ask_variant_id": "Which item would you like?\n{items}",
+        "ask_name": "Your name, please?",
+        "ask_city": "Which city?",
+        "ask_address": "Your full address (house, street, area)?",
+        "will_call": "We have your order. Our team will call you to check it.",
+        "draft_handoff": "Our team will contact you to finish your order.",
     },
     "roman_urdu": {
         "greeting": "Assalam o Alaikum {name}! Aap ka order #{order_id}:",
@@ -31,6 +37,12 @@ TEXTS = {
         "confirmed": "Shukriya! Order #{order_id} confirm ho gaya hai.",
         "question_footer": "Confirm ke liye 1, cancel ke liye 3 likhein.",
         "reminder": "{name}, aap ka order #{order_id} ({total}) aaj deliver hona hai.",
+        "ask_variant_id": "Aap ko konsa item chahiye?\n{items}",
+        "ask_name": "Apna naam bata dein?",
+        "ask_city": "Kaunsa sheher (city)?",
+        "ask_address": "Apna poora address bhejein (ghar, gali, area)?",
+        "will_call": "Aap ka order mil gaya. Hamari team call kar ke check karegi.",
+        "draft_handoff": "Order mukammal karne ke liye hamari team aap se rabta karegi.",
     },
 }
 

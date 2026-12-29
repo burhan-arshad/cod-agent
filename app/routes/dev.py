@@ -5,11 +5,14 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models.tables import Order, Store
-from app.services.confirmation import handle_reply, start_confirmation
+from app.services.confirmation import start_confirmation
 from app.services.llm import llm_from_env
 from app.services.messaging import FakeMessenger
 from app.services.status_machine import InvalidTransition
 from app.services.messaging import dev_messenger as messenger
+from app.services.chat_order import handle_incoming
+from app.services import outbox
+from app.services.phone import normalize_phone
 
 router = APIRouter(prefix="/dev")
 llm = llm_from_env()
@@ -39,7 +42,12 @@ def incoming(msg: Incoming, session: Session = Depends(get_session)):
     store = session.get(Store, msg.store_id)
     if store is None:
         raise HTTPException(status_code=404, detail="Store not found")
-    order = handle_reply(session, store, msg.phone, msg.text, messenger, llm)
+    try:  # like a real message, it opens the 24h window
+        outbox.record(session, store.id, normalize_phone(msg.phone, store.default_country), "in", "")
+        session.flush()
+    except ValueError:
+        pass
+    order = handle_incoming(session, store, msg.phone, msg.text, messenger, llm)
     session.commit()
     return {"order_status": order.status if order else None}
 

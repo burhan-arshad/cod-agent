@@ -152,3 +152,19 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+
+class ChatDraft(Base):
+    """An order being collected in a WhatsApp chat, one per customer."""
+
+    __tablename__ = "chat_drafts"
+    __table_args__ = (UniqueConstraint("store_id", "phone"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
+    phone: Mapped[str] = mapped_column(String(20))
+    data: Mapped[str] = mapped_column(String(1000), default="{}")
+    turns: Mapped[int] = mapped_column(default=0)
+    needs_human: Mapped[bool] = mapped_column(default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
