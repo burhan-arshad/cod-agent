@@ -43,6 +43,8 @@ class Store(Base):
     shopify_domain: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     shopify_webhook_secret: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
     delivery_charge: Mapped[int | None] = mapped_column(nullable=True)  # added to WhatsApp orders
+    postex_token: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    postex_pickup_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
 
 class Customer(Base):

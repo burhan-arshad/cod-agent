@@ -9,6 +9,7 @@ from app.models.tables import Customer, Order, Shipment
 from app.services.courier import BookingRejected, CourierTimeout
 from app.services.orders import order_total, transition
 from app.services.tracking import notify
+from app.services.orders import order_lines
 
 STUCK_AFTER = timedelta(minutes=5)  # a "booking" row this old means the app stopped mid-way
 
@@ -55,9 +56,12 @@ def dispatch_confirmed(session, store_id, courier, messenger=None) -> dict:
                 if not order.city:
                     raise BookingRejected("City is missing")
                 customer = session.get(Customer, order.customer_id)
+                lines = order_lines(session, order)
                 tracking = courier.book(
                     reference, name=customer.name, phone=customer.phone, address=order.shipping_address,
-                    city=order.city, cod_amount=order_total(session, order))
+                    city=order.city, cod_amount=order_total(session, order),
+                    items=sum(line["quantity"] for line in lines),
+                    description=", ".join(f'{line["product"]} {line["label"]}' for line in lines))
         except BookingRejected as e:
             shipment.state, shipment.error = "failed", str(e)[:255]
         except CourierTimeout as e:

@@ -20,8 +20,8 @@ def run_reminder_job() -> None:
     with SessionLocal() as session:
         result = run_reminders(session)
         courier = get_courier()
-        if courier:
-            for store in session.scalars(select(Store)).all():
+        for store in session.scalars(select(Store)).all():
+            if courier := get_courier(store):
                 poll_store(session, store.id, courier, messenger_for_store(store))
     if result.sent or result.failed:
         logger.info("Reminders: %s sent, %s failed", result.sent, result.failed)

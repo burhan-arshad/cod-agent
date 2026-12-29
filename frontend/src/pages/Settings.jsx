@@ -51,10 +51,13 @@ export default function Settings() {
       <Box title={`WhatsApp ${store.has_whatsapp_token ? "(connected)" : "(not connected)"}`} path={`/stores/${storeId}/whatsapp`}
         initial={{ ...store, phone_number_id: store.whatsapp_phone_number_id }}
         fields={[["phone_number_id", "Phone number ID", "text", ""], ["access_token", "Access token (enter it every time you save)", "password", ""],
-          ["confirmation_template", "Confirmation template", "text", ""], ["template_language", "Template language", "text", "en"]]} />
+        ["confirmation_template", "Confirmation template", "text", ""], ["template_language", "Template language", "text", "en"]]} />
+      <Box title="PostEx (unofficial API, booking off by default)" path={`/stores/${storeId}/postex`}
+        fields={[["token", "API token", "password", ""], ["pickup_code", "Pickup address code", "text", ""]]} />
+
       <Box title="Delivery reminders" path={`/stores/${storeId}/reminders`} initial={store}
         fields={[["reminder_template", "Reminder template", "text", ""], ["reminder_hour", "Hour (0-23)", "number", 9],
-          ["timezone_name", "Timezone", "text", "Asia/Karachi"]]}>
+        ["timezone_name", "Timezone", "text", "Asia/Karachi"]]}>
         <button type="button" className="btn btn-line ms-2"
           onClick={() => act(async () => { const r = await api("/reminders/run", { method: "POST" }); setNote(`Reminders sent: ${r.sent}, failed: ${r.failed}`); })}>
           Run now

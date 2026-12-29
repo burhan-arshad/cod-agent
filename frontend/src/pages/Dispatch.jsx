@@ -22,7 +22,7 @@ export default function Dispatch() {
     setBusy(false);
   }
 
-    async function poll() {
+  async function poll() {
     try {
       const r = await api(`/stores/${storeId}/poll`, { method: "POST" });
       setMessage(`${r.changed} parcel(s) changed.`);
@@ -34,7 +34,7 @@ export default function Dispatch() {
   return (
     <>
       <h1>Dispatch</h1>
-      <div className="alert alert-warning">Mock courier: no real parcel is booked.</div>
+      <div className="alert alert-warning">Without a PostEx token in Settings this uses a mock courier.</div>
       <button className="btn btn-ink mb-3" disabled={busy} onClick={dispatch}>
         {busy ? "Booking..." : "Dispatch all confirmed"}
       </button>
@@ -44,6 +44,11 @@ export default function Dispatch() {
         <div className="ticket mb-3" key={s.order_id}>
           <div className="mono"><Link to={`/orders/${s.order_id}`}>Order #{s.order_id}</Link> · {s.state}</div>
           <div>{s.error}</div>
+          {s.state === "unknown" && (
+            <button className="btn btn-line mt-2" onClick={async () => { await api(`/orders/${s.order_id}/booking-not-found`, { method: "POST" }); reload(); }}>
+              Not on courier portal, allow retry
+            </button>
+          )}
         </div>
       ))}
     </>
