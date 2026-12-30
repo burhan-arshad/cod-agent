@@ -32,12 +32,6 @@ class ReminderResult:
     failed: int = 0
 
 
-def _order_total(session: Session, order: Order) -> int:
-    return int(session.scalar(
-        select(func.coalesce(func.sum(OrderItem.quantity * OrderItem.unit_price), 0))
-        .where(OrderItem.order_id == order.id)
-    ))
-
 
 def _send_one(session: Session, store: Store, order: Order, messenger, now: datetime) -> str:
     # Claim first: the UPDATE only succeeds for ONE caller, so two workers can never both send.
@@ -53,7 +47,7 @@ def _send_one(session: Session, store: Store, order: Order, messenger, now: date
     session.commit()
 
     customer = session.get(Customer, order.customer_id)
-    params = [_clean_param(customer.name), str(order.id), f"{store.currency} {_order_total(session, order)}"]
+    params = [_clean_param(customer.name), str(order.id), f"{store.currency} {order_total(session, order)}"]
     try:
         status = deliver(session, store, order, messenger, text(store, "reminder", order_id=order.id, name=params[0],
                          total=params[2]), store.reminder_template, params)

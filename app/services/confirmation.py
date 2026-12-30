@@ -65,7 +65,7 @@ def build_summary(session: Session, store: Store, order: Order) -> str:
         t(store, "line", product=name, label=label, qty=qty, currency=store.currency, amount=qty * price)
         for name, label, qty, price in rows
     ]
-    total = sum(qty * price for _, _, qty, price in rows)
+    total = order_total(session, order)
     customer = session.get(Customer, order.customer_id)
     return "\n".join(
         [
@@ -88,7 +88,7 @@ def build_template_params(session: Session, store: Store, order: Order) -> list[
     """Values for the approved template: {{1}} name, {{2}} order id, {{3}} items, {{4}} total, {{5}} address."""
     rows = _order_rows(session, order)
     items = "; ".join(f"{name} ({label}) x {qty}" for name, label, qty, _ in rows)
-    total = sum(qty * price for _, _, qty, price in rows)
+    total = order_total(session, order)
     customer = session.get(Customer, order.customer_id)
     return [
         _clean_param(customer.name),

@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 def run_reminder_job() -> None:
     with SessionLocal() as session:
         result = run_reminders(session)
-        courier = get_courier()
         for store in session.scalars(select(Store)).all():
             if courier := get_courier(store):
                 poll_store(session, store.id, courier, messenger_for_store(store))

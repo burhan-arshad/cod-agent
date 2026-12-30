@@ -228,7 +228,7 @@ def get_call_queue(store_id: int, session: Session = Depends(get_session)):
                 "phone": customer.phone,
                 "address": order.shipping_address,
                 "items": lines,
-                "total": sum(l["quantity"] * l["unit_price"] for l in lines),
+                "total": order_total(session, order),
                 "customer_note": order.customer_note,
                 "call_attempts": order.call_attempts,
                 "duplicate_of": order.duplicate_of,
