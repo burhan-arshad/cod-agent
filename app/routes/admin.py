@@ -188,7 +188,7 @@ def get_order(order_id: int, session: Session = Depends(get_session)):
     fields = (
         "id", "store_id", "status", "source", "external_id", "shipping_address", "needs_attention",
         "bot_turns", "customer_note", "call_attempts", "duplicate_of", "stock_reserved",
-        "tracking_number", "expected_delivery_date", "reminder_sent_at", "created_at","city"
+        "tracking_number", "expected_delivery_date", "reminder_sent_at", "created_at","city",  "delivery_preference"
     )
     return {field: getattr(order, field) for field in fields} | {
         "customer_name": customer.name, "phone": customer.phone, "items": lines,

@@ -26,6 +26,8 @@ TEXTS = {
         "dispatched": "Order #{order_id} has been dispatched. Tracking: {tracking}",
         "out_for_delivery": "Order #{order_id} is out for delivery today. Please keep the cash ready.",
         "order_status": "Order #{order_id}: {status}. Tracking: {tracking}",
+        "delivery_failed": "We could not deliver order #{order_id}. What time should the rider come?",
+        "preference_saved": "Noted. We will try to deliver order #{order_id} at that time.",
     },
     "roman_urdu": {
         "greeting": "Assalam o Alaikum {name}! Aap ka order #{order_id}:",
@@ -51,6 +53,8 @@ TEXTS = {
         "dispatched": "Order #{order_id} dispatch ho gaya. Tracking: {tracking}",
         "out_for_delivery": "Order #{order_id} aaj deliver hoga. Cash tayyar rakhein.",
         "order_status": "Order #{order_id}: {status}. Tracking: {tracking}",
+        "delivery_failed": "Order #{order_id} deliver nahi ho saka. Rider kis waqt aaye?",
+        "preference_saved": "Note kar liya. Order #{order_id} usi waqt bhejne ki koshish karenge.",
     },
 }
 

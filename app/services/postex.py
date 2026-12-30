@@ -5,7 +5,8 @@ from app.services.courier import BookingRejected, CourierTimeout
 
 BASE = "https://api.postex.pk/services/integration/api/order"
 # Only exact, clear statuses move an order. Anything else is ignored, not guessed.
-STATUSES = {"delivered": "delivered", "returned": "returned", "out for delivery": "out_for_delivery"}
+STATUSES = {"delivered": "delivered", "returned": "returned", "out for delivery": "out_for_delivery",
+            "attempted": "delivery_failed", "delivery under review": "delivery_failed"}
 
 
 class PostExCourier:

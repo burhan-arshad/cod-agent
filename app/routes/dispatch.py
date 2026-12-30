@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.services.orders import order_lines, order_total
 from app.models.tables import Customer, Order, Shipment
 from fastapi import Response
+from app.services.followup import failed_deliveries
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -98,3 +99,7 @@ def airway_bills(store_id: int, session: Session = Depends(get_session)):
     if pdf is None:
         raise HTTPException(status_code=502, detail="No airway bill PDF. Print it from the PostEx portal.")
     return Response(pdf, media_type="application/pdf")
+
+@router.get("/stores/{store_id}/failed-deliveries")
+def failed(store_id: int, session: Session = Depends(get_session)):
+    return failed_deliveries(session, store_id)

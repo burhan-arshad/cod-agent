@@ -34,5 +34,5 @@ def test_errors(response, error):
 
 
 def test_unclear_status_is_ignored():
-    reply = {"dist": {"transactionStatus": "Delivery Under Review"}}
+    reply = {"dist": {"transactionStatus": "Something New"}}
     assert courier(lambda request: httpx.Response(200, json=reply)).track("TN1") is None

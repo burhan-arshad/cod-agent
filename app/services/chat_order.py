@@ -13,6 +13,7 @@ from app.services.phone import normalize_phone
 from app.services.templates import text
 from app.services.understanding import extract_order
 from app.services.tracking import answer_status
+from app.services.followup import save_preference
 
 REQUIRED = ("variant_id", "name", "city", "address")  # asked in this order
 MAX_TURNS = 6
@@ -32,6 +33,8 @@ def handle_incoming(session: Session, store: Store, phone: str, message: str, me
         if handled is not None:
             return handled
     order = handle_reply(session, store, phone, message, replies, llm)
+    if order is None and full:
+        order = save_preference(session, store, full, message, replies)
     if order is not None or llm is None or not message.strip():
         return order
     try:

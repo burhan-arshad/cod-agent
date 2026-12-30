@@ -9,6 +9,7 @@ export default function Dispatch() {
   const { data, error, reload } = useLoad(`/stores/${storeId}/shipments/problems`);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const failed = useLoad(`/stores/${storeId}/failed-deliveries`);
 
   async function dispatch() {
     setBusy(true);
@@ -26,6 +27,7 @@ export default function Dispatch() {
     try {
       const r = await api(`/stores/${storeId}/poll`, { method: "POST" });
       setMessage(`${r.changed} parcel(s) changed.`);
+      failed.reload();
     } catch (e) {
       setMessage(e.message);
     }
@@ -40,6 +42,13 @@ export default function Dispatch() {
       </button>
       <button className="btn btn-line mb-3 ms-2" onClick={poll}>Check courier status</button>
       {message && <p role="status">{message}</p>}
+      {failed.data?.map((f) => (
+        <div className="ticket mb-3" key={f.order_id}>
+          <div className="mono"><Link to={`/orders/${f.order_id}`}>Order #{f.order_id}</Link> · delivery failed</div>
+          <strong>{f.name}</strong> <a href={`tel:${f.phone}`}>{f.phone}</a>
+          <div>Preferred time: {f.preference || "not told yet"}</div>
+        </div>
+      ))}
       {!data ? <Status error={error} /> : data.map((s) => (
         <div className="ticket mb-3" key={s.order_id}>
           <div className="mono"><Link to={`/orders/${s.order_id}`}>Order #{s.order_id}</Link> · {s.state}</div>

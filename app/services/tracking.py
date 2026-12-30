@@ -34,8 +34,8 @@ def poll_store(session: Session, store_id: int, courier, messenger) -> int:
         if status is None or status == shipment.last_status:
             continue
         shipment.last_status = status
-        if status == "out_for_delivery":
-            notify(session, order, messenger, "out_for_delivery")
+        if status in ("out_for_delivery", "delivery_failed"):
+            notify(session, order, messenger, status)
         elif status in ("delivered", "returned"):
             transition(session, order, status.capitalize(), "courier", "status poll")
         changed += 1

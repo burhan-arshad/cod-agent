@@ -6,7 +6,7 @@ export default function OrderDetail() {
   const { id } = useParams();
   const order = useLoad(`/orders/${id}`);
   const history = useLoad(`/orders/${id}/history`);
-    const risk = useLoad(`/orders/${id}/risk`);
+  const risk = useLoad(`/orders/${id}/risk`);
   const [tracking, setTracking] = useState("");
   const [date, setDate] = useState("");
   const o = order.data;
@@ -21,7 +21,7 @@ export default function OrderDetail() {
   return (
     <>
       <h1>Order #{o.id} <span className="stamp fs-6">{o.status}</span></h1>
-            {risk.data && (
+      {risk.data && (
         <div className={`alert alert-${{ high: "danger", medium: "warning", low: "success" }[risk.data.level]}`}>
           Return risk: {risk.data.level} ({risk.data.score}/100). {risk.data.reasons.join(", ")}
         </div>
@@ -31,11 +31,12 @@ export default function OrderDetail() {
         <div>{o.shipping_address}{o.city && ` (${o.city})`}</div>
         <hr />
         <Items items={o.items} />
+        {o.delivery_preference && <div>Preferred time: {o.delivery_preference}</div>}
         <div className="fw-bold">Total: {o.total}</div>
         {o.duplicate_of && <div>Possible duplicate of order #{o.duplicate_of}</div>}
         {o.customer_note && <div>Note: {o.customer_note}</div>}
         {o.tracking_number && <div>Tracking: {o.tracking_number}</div>}
-        
+
       </div>
       {order.error && <div className="alert alert-danger">{order.error}</div>}
       <div className="d-flex flex-wrap gap-2 mb-2">
