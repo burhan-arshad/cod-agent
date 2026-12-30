@@ -6,6 +6,7 @@ export default function OrderDetail() {
   const { id } = useParams();
   const order = useLoad(`/orders/${id}`);
   const history = useLoad(`/orders/${id}/history`);
+    const risk = useLoad(`/orders/${id}/risk`);
   const [tracking, setTracking] = useState("");
   const [date, setDate] = useState("");
   const o = order.data;
@@ -20,6 +21,11 @@ export default function OrderDetail() {
   return (
     <>
       <h1>Order #{o.id} <span className="stamp fs-6">{o.status}</span></h1>
+            {risk.data && (
+        <div className={`alert alert-${{ high: "danger", medium: "warning", low: "success" }[risk.data.level]}`}>
+          Return risk: {risk.data.level} ({risk.data.score}/100). {risk.data.reasons.join(", ")}
+        </div>
+      )}
       <div className="ticket mb-3">
         <strong>{o.customer_name}</strong> {o.phone}
         <div>{o.shipping_address}{o.city && ` (${o.city})`}</div>
