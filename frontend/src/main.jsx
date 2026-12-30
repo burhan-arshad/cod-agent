@@ -20,6 +20,7 @@ import Manual from "./pages/Manual";
 import Dispatch from "./pages/Dispatch";
 import LoadSheet from "./pages/LoadSheet";
 import Insights from "./pages/Insights";
+import Payments from "./pages/Payments";
 
 
 
@@ -45,6 +46,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     <Route path="/dispatch" element={<Dispatch />} />
                     <Route path="/loadsheet" element={<LoadSheet />} />
                     <Route path="/insights" element={<Insights />} />
+                    <Route path="/payments" element={<Payments />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/stores" replace />} />
             </Routes>

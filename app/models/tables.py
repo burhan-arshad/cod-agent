@@ -88,6 +88,7 @@ class Order(Base):
     shipping_address: Mapped[str] = mapped_column(String(255))
     city: Mapped[str | None] = mapped_column(String(60), nullable=True)
     delivery_preference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    cod_received: Mapped[int | None] = mapped_column(nullable=True)  # paid to us by the courier
     cod_amount: Mapped[int | None] = mapped_column(nullable=True)  # what the courier must collect
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
