@@ -5,10 +5,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.tables import ChatDraft, Order, Product, Store, Variant
-from app.services.confirmation import handle_reply, start_confirmation
 from app.services.intake import import_agent_order
-from app.services.outbox import LoggingMessenger
+from app.models.tables import ChatDraft, Customer, Message, Order, Product, Store, Variant
+from app.services.confirmation import build_summary, handle_reply, start_confirmation
+from app.services.outbox import LoggingMessenger, deliver
 from app.services.phone import normalize_phone
 from app.services.templates import text
 from app.services.understanding import extract_order
@@ -16,17 +16,21 @@ from app.services.tracking import answer_status
 
 REQUIRED = ("variant_id", "name", "city", "address")  # asked in this order
 MAX_TURNS = 6
+SITE_BUTTON_TEXT = "send my order details"
 
 
 def handle_incoming(session: Session, store: Store, phone: str, message: str, messenger, llm=None) -> Order | None:
     """An open order gets the reply bot; otherwise the message may be a new order."""
     replies = LoggingMessenger(messenger, session, store.id)
     try:
-        asked = answer_status(session, store, normalize_phone(phone, store.default_country), message, replies)
+        full = normalize_phone(phone, store.default_country)
     except ValueError:
-        asked = None
-    if asked is not None:
-        return asked
+        full = None
+    if full:
+        handled = (answer_status(session, store, full, message, replies)
+                   or _send_details(session, store, full, message, messenger))
+        if handled is not None:
+            return handled
     order = handle_reply(session, store, phone, message, replies, llm)
     if order is not None or llm is None or not message.strip():
         return order
@@ -36,6 +40,24 @@ def handle_incoming(session: Session, store: Store, phone: str, message: str, me
         return None
     return _collect(session, store, phone, message, messenger, replies, llm)
 
+def _send_details(session, store, phone, message, messenger) -> Order | None:
+    """The "confirm on WhatsApp" button on the site: show the order with Confirm / Cancel."""
+    if " ".join(message.lower().split()).strip(" .!") != SITE_BUTTON_TEXT:
+        return None
+    order = session.scalar(
+        select(Order).join(Customer, Customer.id == Order.customer_id)
+        .where(Order.store_id == store.id, Customer.phone == phone, Order.status == "Confirming",
+               Order.needs_attention.is_(False))
+        .order_by(Order.id.desc())
+    )
+    if order is None:
+        return None
+    session.flush()  # so the incoming message counts for the 24h window
+    for waiting in session.scalars(select(Message).where(Message.order_id == order.id, Message.status == "manual")):
+        waiting.status = "manual_sent"  # no need to send it by hand any more
+    deliver(session, store, order, messenger, build_summary(session, store, order), None, [],
+            buttons=("Confirm", "Cancel"))
+    return order
 
 def _catalog(session: Session, store: Store) -> dict[int, str]:
     rows = session.execute(
