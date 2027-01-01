@@ -1,35 +1,32 @@
 import { useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { Status, useLoad } from "../useLoad";
+import { OrderTable } from "../ui";
 
-const STATUSES = ["New", "Confirming", "Pending", "Confirmed", "Packed", "Dispatched", "Delivered", "Cancelled", "Returned"];
-
+const TABS = ["All", "Confirming", "Pending", "Confirmed", "Packed", "Dispatched", "Delivered", "Cancelled", "Returned"];
 export default function Orders() {
   const { storeId } = useOutletContext();
-  const [status, setStatus] = useState("");
+  const { data, error } = useLoad(`/stores/${storeId}/orders?limit=200`);
+  const [tab, setTab] = useState("All");
   const [q, setQ] = useState("");
-  const params = new URLSearchParams({ ...(status && { status }), ...(q && { q }) });
-  const { data, error } = useLoad(`/stores/${storeId}/orders?${params}`);
-
+  const [page, setPage] = useState(0);
+  if (!data) return <Status error={error} />;
+  const hit = data.filter((o) => `#${o.order_id} ${o.customer_name} ${o.phone}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = hit.filter((o) => tab === "All" || o.status === tab);
   return (
     <>
       <h1>Orders</h1>
-      <div className="d-flex gap-2 mb-3">
-        <input className="form-control" placeholder="Search name or phone" maxLength={50} value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="form-select w-auto" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-      </div>
-      {!data ? <Status error={error} /> : data.length === 0 ? <div className="ticket">No orders found.</div> : data.map((o) => (
-        <Link className="ticket mb-3 d-flex justify-content-between gap-2" key={o.order_id} to={`/orders/${o.order_id}`}>
-          <div>
-            <div className="mono">Order #{o.order_id} · {o.source}{o.needs_attention && " · needs attention"}</div>
-            <strong>{o.customer_name}</strong> {o.phone}
-          </div>
-          <div className="text-end"><span className="stamp">{o.status}</span><div className="mt-2">{o.total}</div></div>
-        </Link>
-      ))}
+      <div className="tabs">{TABS.map((t) => (
+        <button key={t} className={`btn btn-sm ${t === tab ? "btn-ink" : "btn-line"}`} onClick={() => { setTab(t); setPage(0); }}>
+          {t} {t === "All" ? hit.length : hit.filter((o) => o.status === t).length}
+        </button>))}</div>
+      <input className="form-control mb-3" placeholder="Search order number, name or phone" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+      <OrderTable rows={rows.slice(page * 20, page * 20 + 20)} empty="No orders match." />
+      {rows.length > 20 && <div className="d-flex gap-2">
+        <button className="btn btn-line" disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
+        <button className="btn btn-line" disabled={(page + 1) * 20 >= rows.length} onClick={() => setPage(page + 1)}>Next</button>
+      </div>}
+      {data.length === 200 && <p className="mono mt-2">Showing the latest 200 orders.</p>}
     </>
   );
 }

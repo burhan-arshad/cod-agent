@@ -1,3 +1,4 @@
+
 """Admin API: store onboarding, catalog, human call queue. Protected by ADMIN_API_KEY.
 (Real per-store user logins come later.)"""
 import hmac
@@ -28,7 +29,20 @@ from app.services.reminders import run_reminders, validate_timezone
 from app.services.agent_keys import hash_agent_key, new_agent_key
 from app.services.orders import order_total
 
-def require_admin(request: Request, x_admin_key: str = Header(default="")):
+def require_admin(request: Request, x_admin_key: str = Header(default=""), authorization: str = Header(default=""),
+                  session: Session = Depends(get_session)):
+    """Platform admin (key) may do everything; an owner (token) only reaches their own stores."""
+    request.state.account = None
+    if authorization.startswith("Bearer "):
+        account = account_for(session, authorization[7:])
+        if account is None or account.suspended:
+            raise HTTPException(status_code=401, detail="Please sign in again")
+        params = request.path_params
+        open_route = request.url.path == "/stores"
+        if not open_route and (not params or not owns(session, account, params)):
+            raise HTTPException(status_code=404, detail="Not found")
+        request.state.account = account
+        return
     ip = client_ip(request)
     wait = admin_limiter.blocked_for(ip)
     if wait:
@@ -40,6 +54,8 @@ def require_admin(request: Request, x_admin_key: str = Header(default="")):
         raise HTTPException(status_code=401, detail="Invalid admin key")
     admin_limiter.reset(ip)
 
+
+from app.services.accounts import account_for, owns
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -122,13 +138,18 @@ class CallResultIn(BaseModel):
 
 
 @router.get("/stores")
-def list_stores(session: Session = Depends(get_session)):
-    stores = session.scalars(select(Store).order_by(Store.id))
+def list_stores(request: Request, session: Session = Depends(get_session)):
+    query = select(Store).order_by(Store.id)
+    if request.state.account is not None:
+        query = query.where(Store.owner_id == request.state.account.id)
+    stores = session.scalars(query)
     return [{"id": s.id, "name": s.name, "currency": s.currency} for s in stores]
 
 @router.post("/stores", status_code=201)
-def create_store(data: StoreIn, session: Session = Depends(get_session)):
+def create_store(data: StoreIn, request: Request, session: Session = Depends(get_session)):
     store = Store(**data.model_dump() | {"default_country": data.default_country.upper()})
+    if request.state.account is not None:
+        store.owner_id = request.state.account.id
     session.add(store)
     try:
         session.commit()

@@ -1,3 +1,4 @@
+
 """Database tables. Every business table belongs to a Store (multi-tenant SaaS)."""
 
 from sqlalchemy.orm import Mapped, mapped_column
@@ -20,12 +21,26 @@ class EncryptedString(TypeDecorator):
     def process_result_value(self, value, dialect):
         return None if value is None else secrets_box.decrypt(value)
 
+class Account(Base):
+    """A store owner who signs in to the SaaS."""
+
+    __tablename__ = "accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(120), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    suspended: Mapped[bool] = mapped_column(default=False)
+    session_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    session_expires: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
 class Store(Base):
     """One seller / client of the SaaS. All per-store settings live here, not in .env."""
 
     __tablename__ = "stores"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(100))
     business_description: Mapped[str] = mapped_column(String(200), default="an online store")
     default_country: Mapped[str] = mapped_column(String(2), default="PK")  # for phone parsing

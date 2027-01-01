@@ -1,3 +1,4 @@
+
 import asyncio
 import os
 from contextlib import asynccontextmanager, suppress
@@ -8,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models.tables  # noqa: F401  (registers tables)
 from app.db import Base, engine
 from app.services.scheduler import reminder_loop
-from app.routes import admin, agent, dev, shopify, whatsapp, messages, dispatch, insights, payments
+from app.routes import admin, agent, dev, shopify, whatsapp, messages, dispatch, insights, payments, accounts
 from app.services import secrets_box
 from app.services.migrate import add_missing_columns
 
@@ -31,7 +32,7 @@ async def lifespan(_: FastAPI):
             await task
 
 
-app = FastAPI(title="COD Order Verification Agent", lifespan=lifespan)
+app = FastAPI(title="ParcelPilot", lifespan=lifespan)
 
 # Which websites may call this API from a browser (the React app). Comma separated.
 origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
@@ -39,7 +40,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_methods=["GET", "POST", "PUT"],
-    allow_headers=["X-Admin-Key", "X-Agent-Key", "Content-Type",
+    allow_headers=["Authorization", "X-Admin-Key", "X-Agent-Key", "Content-Type",
                    "X-Shopify-Hmac-Sha256", "X-Shopify-Shop-Domain", "X-Hub-Signature-256"],  # Test lab
     expose_headers=["Retry-After"],
 )
@@ -51,6 +52,7 @@ app.include_router(messages.router)
 app.include_router(dispatch.router)
 app.include_router(insights.router)
 app.include_router(payments.router)
+app.include_router(accounts.router)
 if os.getenv("APP_ENV") == "dev":  # never enabled in production
     app.include_router(dev.router)
 

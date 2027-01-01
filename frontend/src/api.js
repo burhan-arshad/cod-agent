@@ -1,9 +1,12 @@
+
+export const authHeaders = (auth) => (auth.token ? { Authorization: `Bearer ${auth.token}` } : { "X-Admin-Key": auth.key });
+
 export async function request(auth, path, { method = "GET", body } = {}) {
   let res;
   try {
     res = await fetch(auth.url + path, {
       method,
-      headers: { "X-Admin-Key": auth.key, "Content-Type": "application/json" },
+      headers: { ...authHeaders(auth), "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     });
   } catch {

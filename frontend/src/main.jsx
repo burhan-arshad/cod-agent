@@ -1,3 +1,5 @@
+
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -15,12 +17,12 @@ import Catalog from "./pages/Catalog";
 import Overview from "./pages/Overview";
 import Settings from "./pages/Settings";
 import TestLab from "./pages/TestLab";
-import Checklist from "./pages/Checklist";
 import Manual from "./pages/Manual";
 import Dispatch from "./pages/Dispatch";
 import LoadSheet from "./pages/LoadSheet";
 import Insights from "./pages/Insights";
 import Payments from "./pages/Payments";
+import Admin from "./pages/Admin";
 
 
 
@@ -30,6 +32,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/admin" element={<Admin />} />
                 <Route element={<Layout />}>
                     <Route path="/stores" element={<Stores />} />
                     <Route path="/stores/new" element={<StoreForm />} />
@@ -41,7 +44,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     <Route path="/overview" element={<Overview />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/testlab" element={<TestLab />} />
-                    <Route path="/checklist" element={<Checklist />} />
                     <Route path="/manual" element={<Manual />} />
                     <Route path="/dispatch" element={<Dispatch />} />
                     <Route path="/loadsheet" element={<LoadSheet />} />
@@ -53,3 +55,4 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         </AuthProvider>
     </BrowserRouter>
 );
+
