@@ -1,3 +1,4 @@
+
 """Customer-facing texts per language. Add a new language by adding one dict."""
 from app.models.tables import Store
 
@@ -23,6 +24,7 @@ TEXTS = {
         "will_call": "We have your order. Our team will call you to check it.",
         "draft_handoff": "Our team will contact you to finish your order.",
         "voice_failed": "Sorry, we could not hear your voice note. Please type it.",
+        "packing": "Order #{order_id} is being packed and will be dispatched soon.",
         "dispatched": "Order #{order_id} has been dispatched. Tracking: {tracking}",
         "out_for_delivery": "Order #{order_id} is out for delivery today. Please keep the cash ready.",
         "order_status": "Order #{order_id}: {status}. Tracking: {tracking}",
@@ -50,6 +52,7 @@ TEXTS = {
         "will_call": "Aap ka order mil gaya. Hamari team call kar ke check karegi.",
         "draft_handoff": "Order mukammal karne ke liye hamari team aap se rabta karegi.",
         "voice_failed": "Voice note samajh nahi aaya. Meharbani kar ke likh kar bhejein.",
+        "packing": "Aap ka order #{order_id} pack ho raha hai, jald dispatch hoga.",
         "dispatched": "Order #{order_id} dispatch ho gaya. Tracking: {tracking}",
         "out_for_delivery": "Order #{order_id} aaj deliver hoga. Cash tayyar rakhein.",
         "order_status": "Order #{order_id}: {status}. Tracking: {tracking}",

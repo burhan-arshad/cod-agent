@@ -1,3 +1,4 @@
+
 import os
 from typing import Protocol
 import time
@@ -35,7 +36,8 @@ class OpenAICompatClient:
                             {"role": "user", "content": user},
                         ],
                         "temperature": 0,
-                        "max_tokens": 200,
+                        "max_tokens": 1000,  # reasoning models spend part of this before answering
+                        **({"reasoning_effort": "low"} if "gpt-oss" in self.model else {}),
                     },
                     timeout=self.timeout,
                 )
@@ -73,7 +75,7 @@ def llm_from_env() -> LLMClient | None:
             OpenAICompatClient(
                 "https://api.groq.com/openai/v1",
                 key,
-                os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
+                os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             )
         )
     return FallbackLLM(clients) if clients else None

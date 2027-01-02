@@ -1,13 +1,14 @@
-"""Safe copy of the SQLite database, even while the app runs:  python -m scripts.backup_db"""
+"""Safe copy of the SQLite database, even while the app is running: python scripts/backup_db.py"""
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 
-from app.db import engine
-
-source = engine.url.database
-Path("backups").mkdir(exist_ok=True)
-target = f"backups/cod-{datetime.now():%Y%m%d-%H%M%S}.db"
-with sqlite3.connect(source) as old, sqlite3.connect(target) as new:
-    old.backup(new)
-print("Saved", target)
+source = Path(sys.argv[1] if len(sys.argv) > 1 else "cod_agent.db")
+if not source.exists():
+    sys.exit(f"Database not found: {source}")
+target = Path("backups") / f"{source.stem}-{datetime.now():%Y%m%d-%H%M%S}.db"
+target.parent.mkdir(exist_ok=True)
+with sqlite3.connect(source) as src, sqlite3.connect(target) as dst:
+    src.backup(dst)
+print(f"Saved {target}")

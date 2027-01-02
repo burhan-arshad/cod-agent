@@ -1,3 +1,4 @@
+
 """Book all confirmed orders, without ever booking the same order twice."""
 from datetime import datetime, timedelta, timezone
 
@@ -56,6 +57,8 @@ def dispatch_confirmed(session, store_id, courier, messenger=None) -> dict:
                 if not order.city:
                     raise BookingRejected("City is missing")
                 customer = session.get(Customer, order.customer_id)
+                if not check_first:  # first attempt only, so a retry does not message again
+                    notify(session, order, messenger, "packing")
                 lines = order_lines(session, order)
                 tracking = courier.book(
                     reference, name=customer.name, phone=customer.phone, address=order.shipping_address,
